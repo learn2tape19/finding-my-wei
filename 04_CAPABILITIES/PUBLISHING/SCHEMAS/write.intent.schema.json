@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "finding-my-wei://publishing/write.intent.schema.json",
+  "title": "Finding My Wei Write Intent",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "record_type",
+    "schema_version",
+    "publication_id",
+    "destination_id",
+    "package_hash",
+    "intent_id",
+    "payload_sha256",
+    "created_at"
+  ],
+  "properties": {
+    "record_type": {
+      "const": "write_intent"
+    },
+    "schema_version": {
+      "const": "1.0"
+    },
+    "publication_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "destination_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "package_hash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "intent_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "payload_sha256": {
+      "type": "string",
+      "minLength": 1
+    },
+    "created_at": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

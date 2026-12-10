@@ -301,3 +301,8 @@ Issue No. 006 should serve as the first reference publication once its complete 
 ## 15. Definition of Done
 
 The control plane is operational when a Founder can approve one frozen publication package once, after which authorized remote agents can deploy every declared destination, verify the results, and return complete receipts without additional Founder intervention unless an approval-invalidating condition occurs.
+
+## Amendments
+
+- 2026-12-10: deployment receipt contract 1.1 (`SCHEMAS/RECEIPT_CONTRACT_AMENDMENT_1_1.md`).
+- 2026-12-10: operating restrictions (`ENGINEERING/DEPLOYMENT_OPERATING_RESTRICTIONS.md`).

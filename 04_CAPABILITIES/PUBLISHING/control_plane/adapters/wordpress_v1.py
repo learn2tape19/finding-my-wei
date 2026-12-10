@@ -26,6 +26,7 @@ Authentication: Requires
 
 import json
 import hashlib
+import re
 import urllib.request
 import urllib.error
 import urllib.parse
@@ -46,8 +47,15 @@ _spec.loader.exec_module(_adapters_module)
 DestinationAdapter = _adapters_module.DestinationAdapter
 
 
+_CANONICAL_SLUG = re.compile(r"[a-z0-9]+(?:[-_]+[a-z0-9]+)*")
+
+
 class WordPressHTTPError(Exception):
     """WordPress HTTP error with redacted secrets."""
+
+    # Failed reads and definite rejections change nothing. Writes of unknown
+    # outcome are raised as WordPressUncertainWriteError instead.
+    write_not_applied = True
 
     def __init__(self, status: int, message: str, details: Optional[Dict] = None):
         self.status = status
@@ -81,6 +89,71 @@ class WordPressHTTPError(Exception):
             ):
                 return "[REDACTED]"
         return obj
+
+
+class WordPressUncertainWriteError(WordPressHTTPError):
+    """
+    A write was sent and its outcome is unknown, so it may have taken effect.
+
+    error_class makes the orchestrator record it and block redeployment.
+    """
+
+    error_class = "WRITE_OUTCOME_UNCERTAIN"
+    write_not_applied = False
+
+
+class DuplicateCheckError(RuntimeError):
+    """The duplicate check could not give a definite answer, so nothing is written."""
+
+    write_not_applied = True
+
+
+class TaxonomyError(ValueError):
+    """A category or tag could not be resolved; raised before any write."""
+
+    write_not_applied = True
+
+
+def _is_post(record: Any) -> bool:
+    return isinstance(record, dict) and type(record.get("id")) is int
+
+
+def _normal(value: Any) -> Any:
+    """Ignore only line-ending and surrounding-whitespace differences."""
+    if isinstance(value, str):
+        return value.replace("\r\n", "\n").strip()
+    return value
+
+
+def _utc(value: str) -> datetime:
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+
+def _differences(sent: Dict[str, Any], post: Dict[str, Any]) -> List[str]:
+    """Fields of an edit-context readback that do not match the request."""
+    wrong = []
+    for key, value in sent.items():
+        actual = post.get(key)
+        if key in ("title", "content", "excerpt"):
+            actual = actual.get("raw") if isinstance(actual, dict) else None
+        if key == "date":
+            try:
+                same = _utc(post["date_gmt"]) == _utc(value) if _has_zone(value) \
+                    else _utc(actual) == _utc(value)
+            except (KeyError, TypeError, ValueError):
+                same = False
+        elif key in ("categories", "tags"):
+            same = isinstance(actual, list) and sorted(actual) == sorted(value)
+        else:
+            same = _normal(actual) == _normal(value)
+        if not same:
+            wrong.append(key)
+    return wrong
+
+
+def _has_zone(value: str) -> bool:
+    return value.endswith("Z") or "+" in value[10:] or "-" in value[10:]
 
 
 class _RefuseRedirects(urllib.request.HTTPRedirectHandler):
@@ -182,10 +255,25 @@ class WordPressClient:
 
         if files:
             # Multipart upload (for media)
-            return self._make_multipart_request(method, url, auth_header, data, files)
+            send = lambda: self._make_multipart_request(method, url, auth_header, data, files)
         else:
             # JSON request
-            return self._make_json_request(method, url, auth_header, data)
+            send = lambda: self._make_json_request(method, url, auth_header, data)
+
+        if method == "GET":
+            return send()
+
+        try:
+            status, response = send()
+        except WordPressHTTPError as e:
+            # A 4xx rejection (other than a timeout) is definite. Anything else,
+            # including no response at all, may have been applied by the server.
+            if 400 <= e.status < 500 and e.status != 408:
+                raise
+            raise WordPressUncertainWriteError(e.status, e.message, e.details) from e
+        if status not in (200, 201) or not _is_post(response):
+            raise WordPressUncertainWriteError(status, "Unexpected response to a write", {})
+        return status, response
 
     def _make_json_request(
         self, method: str, url: str, auth_header: str, data: Optional[Dict]
@@ -402,7 +490,7 @@ class WordPressClient:
 
             # Fail closed on ambiguity
             if len(exact_matches) > 1:
-                raise ValueError(f"Ambiguous category name '{category_name}': found {len(exact_matches)} exact matches")
+                raise TaxonomyError(f"Ambiguous category name '{category_name}': found {len(exact_matches)} exact matches")
 
             # Return single match or None
             return exact_matches[0] if exact_matches else None
@@ -442,7 +530,7 @@ class WordPressClient:
 
             # Fail closed on ambiguity
             if len(exact_matches) > 1:
-                raise ValueError(f"Ambiguous tag name '{tag_name}': found {len(exact_matches)} exact matches")
+                raise TaxonomyError(f"Ambiguous tag name '{tag_name}': found {len(exact_matches)} exact matches")
 
             # Return single match or None
             return exact_matches[0] if exact_matches else None
@@ -571,7 +659,7 @@ class WordPressClient:
             "date": response.get("date"),
         }
 
-    def get_post(self, post_id: int) -> Dict[str, Any]:
+    def get_post(self, post_id: int, context: str = "edit") -> Dict[str, Any]:
         """
         Get post by ID.
 
@@ -581,7 +669,7 @@ class WordPressClient:
         Raises:
             WordPressHTTPError: On errors
         """
-        status, response = self._make_request("GET", f"/posts/{post_id}")
+        status, response = self._make_request("GET", f"/posts/{post_id}?context={context}")
 
         if status != 200:
             raise WordPressHTTPError(status, "Cannot fetch post", {})
@@ -590,30 +678,31 @@ class WordPressClient:
 
     def find_post_by_slug(self, slug: str) -> Optional[Dict[str, Any]]:
         """
-        Find existing post by slug.
+        Find the one existing post with this slug, in any editable status.
+
+        WordPress returns only published posts unless statuses are named.
 
         Returns:
-            Post record or None
+            Post record, or None only when the site definitely has no match
 
         Raises:
-            WordPressHTTPError: On API errors
+            WordPressHTTPError: If the lookup request fails
+            DuplicateCheckError: If the answer is malformed or ambiguous
         """
-        try:
-            encoded_slug = urllib.parse.quote(slug)
-            status, response = self._make_request("GET", f"/posts?slug={encoded_slug}")
+        query = urllib.parse.urlencode(
+            {"slug": slug, "status": "publish,future,draft,pending,private", "context": "edit"}
+        )
+        status, response = self._make_request("GET", f"/posts?{query}")
 
-            if status != 200:
-                return None
-
-            if not isinstance(response, list):
-                return None
-
-            if len(response) > 0:
-                return response[0]
-
+        if status != 200 or not isinstance(response, list):
+            raise DuplicateCheckError(f"Duplicate check returned an unusable answer (HTTP {status})")
+        if not response:
             return None
-        except WordPressHTTPError:
-            raise
+        if len(response) > 1:
+            raise DuplicateCheckError(f"Ambiguous: {len(response)} posts match slug '{slug}'")
+        if not _is_post(response[0]) or response[0].get("slug") != slug:
+            raise DuplicateCheckError(f"Duplicate check returned a record that does not match '{slug}'")
+        return response[0]
 
 
 class WordPressAdapter(DestinationAdapter):
@@ -629,6 +718,7 @@ class WordPressAdapter(DestinationAdapter):
         self.authenticated = False
         self.preflight_passed = False
         self.site_identity = None
+        self._sent: Optional[Tuple[int, Dict[str, Any]]] = None  # for verify()
 
     def validate(self, payload: Dict[str, Any], destination: Dict[str, Any]) -> None:
         """
@@ -779,15 +869,14 @@ class WordPressAdapter(DestinationAdapter):
         if not self.preflight_passed or not self.client:
             raise RuntimeError("Must complete preflight before publishing")
 
-        # Check for existing post by slug (idempotency)
+        # Check for existing post by slug (idempotency). Fails closed: this runs
+        # before any other request, and any error stops the publication.
         slug = payload.get("slug")
-        existing_post = None
-
-        if slug:
-            try:
-                existing_post = self.client.find_post_by_slug(slug)
-            except WordPressHTTPError:
-                pass  # Ignore search errors, continue with creation
+        if not slug or not _CANONICAL_SLUG.fullmatch(slug):
+            raise DuplicateCheckError(
+                "A lowercase, hyphenated slug is required to check for duplicates"
+            )
+        existing_post = self.client.find_post_by_slug(slug)
 
         # Prepare post data
         post_data = {
@@ -800,8 +889,7 @@ class WordPressAdapter(DestinationAdapter):
         if "excerpt" in payload:
             post_data["excerpt"] = payload["excerpt"]
 
-        if slug:
-            post_data["slug"] = slug
+        post_data["slug"] = slug
 
         # Handle featured media (image)
         if "featured_media_id" in payload:
@@ -844,9 +932,18 @@ class WordPressAdapter(DestinationAdapter):
             # Create new post
             response = self.client.create_post(post_data)
             response["duplicated"] = False
+            if response.get("slug") != slug:
+                # WordPress renames a colliding slug, so an unseen post already had it.
+                raise WordPressUncertainWriteError(
+                    201,
+                    f"Post {response.get('id')} was created under a different slug; "
+                    "a duplicate may exist",
+                    {},
+                )
 
+        self._sent = (response.get("id"), dict(post_data))
         return {
-            "status": response.get("status", "draft"),
+            "status": response.get("status"),
             "remote_id": str(response.get("id")),
             "public_url": response.get("link"),
             "slug": response.get("slug"),
@@ -877,7 +974,7 @@ class WordPressAdapter(DestinationAdapter):
         for cat_name in category_names:
             category = self.client.find_category_by_name(cat_name)
             if not category:
-                raise ValueError(f"Category '{cat_name}' not found or ambiguous")
+                raise TaxonomyError(f"Category '{cat_name}' not found or ambiguous")
             category_ids.append(category["id"])
 
         return category_ids
@@ -905,7 +1002,7 @@ class WordPressAdapter(DestinationAdapter):
         for tag_name in tag_names:
             tag = self.client.find_tag_by_name(tag_name)
             if not tag:
-                raise ValueError(f"Tag '{tag_name}' not found or ambiguous")
+                raise TaxonomyError(f"Tag '{tag_name}' not found or ambiguous")
             tag_ids.append(tag["id"])
 
         return tag_ids
@@ -964,6 +1061,15 @@ class WordPressAdapter(DestinationAdapter):
                 "details": "Post exists but basic fields missing",
                 "verified_fields": verified,
             }
+
+        if self._sent and self._sent[0] == post_id:
+            differences = _differences(self._sent[1], post)
+            if differences:
+                return {
+                    "passed": False,
+                    "details": f"Post {post_id} differs from what was sent: {', '.join(differences)}",
+                    "verified_fields": verified,
+                }
 
         return {
             "passed": True,

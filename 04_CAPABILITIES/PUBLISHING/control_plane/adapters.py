@@ -5,6 +5,7 @@ Defines the contract all destination adapters must implement.
 Includes a dry-run adapter for testing without touching real platforms.
 """
 
+import copy
 import json
 from abc import ABC, abstractmethod
 from typing import Dict, Any, Optional
@@ -109,12 +110,8 @@ class DryRunAdapter(DestinationAdapter):
         self.authenticated = True
 
     def prepare(self, payload: Dict[str, Any]) -> Dict[str, Any]:
-        """Return payload unchanged (dry-run doesn't modify)."""
-        # Verify we cannot mutate the input
-        return {
-            "original_payload_hash": hash(json.dumps(payload, sort_keys=True)),
-            "payload": payload,
-        }
+        """Return an unchanged copy."""
+        return copy.deepcopy(payload)
 
     def publish(
         self,
