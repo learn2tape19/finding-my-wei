@@ -200,15 +200,19 @@ Same strategy as categories:
 2. If not found: create new post with declared status
 3. If found: update existing post (idempotency)
 
-### Idempotency
+### Idempotency (fail closed, issue #18)
 
-To prevent duplicate posts on retry:
-- Adapter searches for existing post by `slug` field
-- If found, updates existing post instead of creating new
-- Uses publication ID + destination ID to detect re-runs
-- Deployment receipt identifies whether post was created or updated
-
-**Important:** Use stable, globally unique slugs. If slug is not provided, the adapter may create a new post on retry.
+- A lowercase, hyphenated `slug` is **required**.
+- Before any other request the adapter looks the slug up across published, scheduled, draft,
+  pending and private posts. A failed, malformed or ambiguous answer stops the publication.
+- One exact match is updated. No match creates a post.
+- A write with no definite answer (no response, 408, 5xx, redirect, unreadable or unexpected
+  response, or a renamed slug) is recorded as `WRITE_OUTCOME_UNCERTAIN`. So is any failure after
+  `publish()` returned. The orchestrator then refuses that publication and destination, whatever
+  the package hash.
+- **Reconciliation (Founder):** check the destination, then move the receipt into a subfolder of
+  the receipts folder, for example `reconciled/`. Do not delete it.
+- Concurrent runs of the same publication are not guarded.
 
 ## Scheduling Behavior
 

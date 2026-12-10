@@ -154,3 +154,25 @@ def find_previous_receipt(
             return receipt
 
     return None
+
+
+def find_unreconciled_receipt(
+    receipt_dir: str,
+    publication_id: str,
+    destination_id: str,
+) -> Optional[Dict[str, Any]]:
+    """
+    Find a write of unknown outcome for this publication and destination.
+
+    Reconciliation is manual: after checking the destination, move the receipt
+    into a subfolder of receipt_dir. It is kept but no longer read.
+    """
+    for receipt in reversed(read_receipts(receipt_dir)):
+        if (
+            receipt.get("publication_id") == publication_id
+            and receipt.get("destination_id") == destination_id
+            and receipt.get("error_class") == "WRITE_OUTCOME_UNCERTAIN"
+        ):
+            return receipt
+
+    return None

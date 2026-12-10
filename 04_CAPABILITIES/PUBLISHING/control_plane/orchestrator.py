@@ -21,11 +21,17 @@ from .manifest import load_manifest, validate_manifest
 from .hasher import compute_package_hash, validate_hash_format
 from .approval import check_approval_gate, load_approval
 from .destinations import resolve_destination
-from .receipts import create_receipt, write_receipt, find_previous_receipt
+from .receipts import (
+    create_receipt,
+    write_receipt,
+    find_previous_receipt,
+    find_unreconciled_receipt,
+)
 from .errors import (
     DuplicateDeploymentError,
     DestinationNotFoundError,
     ManifestValidationError,
+    UncertainWriteError,
 )
 
 # Import base adapter classes
@@ -177,8 +183,20 @@ class DeploymentOrchestrator:
                 },
             )
 
+        # An earlier write with an unknown outcome blocks this publication, for any
+        # package hash, until a person has checked the destination.
+        unreconciled = find_unreconciled_receipt(
+            self.receipts_dir, publication_id, destination_id
+        )
+        if unreconciled:
+            raise UncertainWriteError(
+                f"Publication {publication_id} has an unreconciled write on {destination_id}",
+                {"previous_receipt": unreconciled, "destination_id": destination_id},
+            )
+
         # Get adapter
         adapter = self.adapter_factory(destination_id)
+        response = None
 
         try:
             # Validate
@@ -248,6 +266,11 @@ class DeploymentOrchestrator:
 
             error_message = str(e)
 
+            # publish() returned, so the write happened even though a later step failed.
+            if response is not None:
+                receipt_status = "FAILED_REQUIRES_FOUNDER"
+                error_class = UncertainWriteError.error_class
+
             # Create failure receipt
             receipt = create_receipt(
                 publication_id=publication_id,
@@ -257,6 +280,8 @@ class DeploymentOrchestrator:
                 status=receipt_status,
                 error_class=error_class,
                 error_message=error_message,
+                remote_id=(response or {}).get("remote_id"),
+                public_url=(response or {}).get("public_url"),
             )
 
             # Write receipt

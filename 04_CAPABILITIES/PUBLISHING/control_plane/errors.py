@@ -69,3 +69,8 @@ class DuplicateDeploymentError(ControlPlaneError):
 class AssetHashMismatchError(ControlPlaneError):
     """Asset hash does not match declared hash in manifest."""
     error_class = "FAILED_REQUIRES_FOUNDER"
+
+
+class UncertainWriteError(ControlPlaneError):
+    """A remote write may have happened. Must not be retried before reconciliation."""
+    error_class = "WRITE_OUTCOME_UNCERTAIN"

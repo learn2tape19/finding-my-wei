@@ -26,6 +26,7 @@ Authentication: Requires
 
 import json
 import hashlib
+import re
 import urllib.request
 import urllib.error
 import urllib.parse
@@ -44,6 +45,9 @@ _spec = importlib.util.spec_from_file_location("_control_plane_adapters", _adapt
 _adapters_module = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_adapters_module)
 DestinationAdapter = _adapters_module.DestinationAdapter
+
+
+_CANONICAL_SLUG = re.compile(r"[a-z0-9]+(?:[-_]+[a-z0-9]+)*")
 
 
 class WordPressHTTPError(Exception):
@@ -81,6 +85,24 @@ class WordPressHTTPError(Exception):
             ):
                 return "[REDACTED]"
         return obj
+
+
+class WordPressUncertainWriteError(WordPressHTTPError):
+    """
+    A write was sent and its outcome is unknown, so it may have taken effect.
+
+    error_class makes the orchestrator record it and block redeployment.
+    """
+
+    error_class = "WRITE_OUTCOME_UNCERTAIN"
+
+
+class DuplicateCheckError(RuntimeError):
+    """The duplicate check could not give a definite answer, so nothing is written."""
+
+
+def _is_post(record: Any) -> bool:
+    return isinstance(record, dict) and type(record.get("id")) is int
 
 
 class _RefuseRedirects(urllib.request.HTTPRedirectHandler):
@@ -176,10 +198,25 @@ class WordPressClient:
 
         if files:
             # Multipart upload (for media)
-            return self._make_multipart_request(method, url, auth_header, data, files)
+            send = lambda: self._make_multipart_request(method, url, auth_header, data, files)
         else:
             # JSON request
-            return self._make_json_request(method, url, auth_header, data)
+            send = lambda: self._make_json_request(method, url, auth_header, data)
+
+        if method == "GET":
+            return send()
+
+        try:
+            status, response = send()
+        except WordPressHTTPError as e:
+            # A 4xx rejection (other than a timeout) is definite. Anything else,
+            # including no response at all, may have been applied by the server.
+            if 400 <= e.status < 500 and e.status != 408:
+                raise
+            raise WordPressUncertainWriteError(e.status, e.message, e.details) from e
+        if status not in (200, 201) or not _is_post(response):
+            raise WordPressUncertainWriteError(status, "Unexpected response to a write", {})
+        return status, response
 
     def _make_json_request(
         self, method: str, url: str, auth_header: str, data: Optional[Dict]
@@ -584,30 +621,31 @@ class WordPressClient:
 
     def find_post_by_slug(self, slug: str) -> Optional[Dict[str, Any]]:
         """
-        Find existing post by slug.
+        Find the one existing post with this slug, in any editable status.
+
+        WordPress returns only published posts unless statuses are named.
 
         Returns:
-            Post record or None
+            Post record, or None only when the site definitely has no match
 
         Raises:
-            WordPressHTTPError: On API errors
+            WordPressHTTPError: If the lookup request fails
+            DuplicateCheckError: If the answer is malformed or ambiguous
         """
-        try:
-            encoded_slug = urllib.parse.quote(slug)
-            status, response = self._make_request("GET", f"/posts?slug={encoded_slug}")
+        query = urllib.parse.urlencode(
+            {"slug": slug, "status": "publish,future,draft,pending,private", "context": "edit"}
+        )
+        status, response = self._make_request("GET", f"/posts?{query}")
 
-            if status != 200:
-                return None
-
-            if not isinstance(response, list):
-                return None
-
-            if len(response) > 0:
-                return response[0]
-
+        if status != 200 or not isinstance(response, list):
+            raise DuplicateCheckError(f"Duplicate check returned an unusable answer (HTTP {status})")
+        if not response:
             return None
-        except WordPressHTTPError:
-            raise
+        if len(response) > 1:
+            raise DuplicateCheckError(f"Ambiguous: {len(response)} posts match slug '{slug}'")
+        if not _is_post(response[0]) or response[0].get("slug") != slug:
+            raise DuplicateCheckError(f"Duplicate check returned a record that does not match '{slug}'")
+        return response[0]
 
 
 class WordPressAdapter(DestinationAdapter):
@@ -773,15 +811,14 @@ class WordPressAdapter(DestinationAdapter):
         if not self.preflight_passed or not self.client:
             raise RuntimeError("Must complete preflight before publishing")
 
-        # Check for existing post by slug (idempotency)
+        # Check for existing post by slug (idempotency). Fails closed: this runs
+        # before any other request, and any error stops the publication.
         slug = payload.get("slug")
-        existing_post = None
-
-        if slug:
-            try:
-                existing_post = self.client.find_post_by_slug(slug)
-            except WordPressHTTPError:
-                pass  # Ignore search errors, continue with creation
+        if not slug or not _CANONICAL_SLUG.fullmatch(slug):
+            raise DuplicateCheckError(
+                "A lowercase, hyphenated slug is required to check for duplicates"
+            )
+        existing_post = self.client.find_post_by_slug(slug)
 
         # Prepare post data
         post_data = {
@@ -794,8 +831,7 @@ class WordPressAdapter(DestinationAdapter):
         if "excerpt" in payload:
             post_data["excerpt"] = payload["excerpt"]
 
-        if slug:
-            post_data["slug"] = slug
+        post_data["slug"] = slug
 
         # Handle featured media (image)
         if "featured_media_id" in payload:
@@ -838,6 +874,14 @@ class WordPressAdapter(DestinationAdapter):
             # Create new post
             response = self.client.create_post(post_data)
             response["duplicated"] = False
+            if response.get("slug") != slug:
+                # WordPress renames a colliding slug, so an unseen post already had it.
+                raise WordPressUncertainWriteError(
+                    201,
+                    f"Post {response.get('id')} was created under a different slug; "
+                    "a duplicate may exist",
+                    {},
+                )
 
         return {
             "status": response.get("status", "draft"),
