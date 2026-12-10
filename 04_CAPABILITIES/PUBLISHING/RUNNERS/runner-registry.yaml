@@ -1,6 +1,6 @@
 schema_version: "1.0"
 
-# Production runner inventory.
+# Institutional candidates and operational publishing integrations; registration is not certification.
 # Never store credentials or secret values here.
 runners:
   - runner_id: wordpress_v1
@@ -56,7 +56,7 @@ runners:
       - "ambiguous_taxonomy -> FAILED_REQUIRES_FOUNDER"
       - "unknown -> FAILED_REQUIRES_FOUNDER"
     test_coverage: "PCP-ENG-002: 42 WordPress tests reported passing; staging certification pending"
-    last_reviewed: "2026-11-11"
+    last_reviewed: "2026-12-10"
     security_review:
       upstream_security_release: "WordPress 7.1.4 (2026-10-28)"
       production_patch_verified: true
@@ -65,7 +65,7 @@ runners:
       production_verified_at: "2026-11-11T12:21:13Z"
       production_verification_method: "authenticated WPVibe site_info read-only"
       certification_gate: "BLOCKED_ENVIRONMENT_AND_STAGING_PATCH_VERIFICATION"
-      note: "Production WP core reported 7.1.4; staging does not yet exist or has not been verified. This is not a plugin/theme vulnerability audit."
+      note: "November security gate passed; December 10 review reported core 7.2 and PHP 8.2.36. Staging remains unverified. This is not a plugin/theme audit."
     last_successful_unit_test_run: "2026-08-09"
     last_successful_production_execution: null
     staging_validation_required: true
@@ -84,6 +84,10 @@ runners:
     implementation_type: institutional_adapter
     status: candidate
     source: "TO_BE_ENGINEERED"
+    operational_status: documented_live_integration
+    operational_evidence: "04_CAPABILITIES/PUBLISHING/control_plane/adapters/BREVO_V1_ADAPTER.md"
+    operational_readback_date: "2026-09-13"
+    formal_certification: pending
     upstream: brevo_api
     official_interface: true
     pinned_version: null
@@ -98,7 +102,7 @@ runners:
       secret_refs: [BREVO_CLIENT_ID_REF, BREVO_CLIENT_SECRET_REF]
       api_key_fallback: "only after justified design review; no production credential change"
     required_scopes: []
-    last_reviewed: "2026-11-11"
+    last_reviewed: "2026-12-10"
     last_successful_production_execution: null
     known_deprecation_date: null
     replacement_candidate: null
@@ -110,6 +114,8 @@ runners:
     status: candidate
     source: "TO_BE_ENGINEERED"
     upstream: meta_graph_api
+    engineering_gate: "Evaluate Buffer parity before direct integration; verify and pin supported version at implementation."
+    upstream_retirement_watch: "v21.0: reported 2027-01-21; verify before adoption"
     official_interface: true
     pinned_version: null
     api_version: null
@@ -126,6 +132,8 @@ runners:
     status: candidate
     source: "TO_BE_ENGINEERED"
     upstream: linkedin_api
+    engineering_gate: "Evaluate Buffer parity before direct integration; verify and pin supported version at implementation."
+    upstream_retirement_watch: "202601: reported 2027-01-15; verify before adoption"
     official_interface: true
     pinned_version: null
     api_version: null
@@ -135,3 +143,25 @@ runners:
     known_deprecation_date: null
     replacement_candidate: null
     rollback_target: null
+
+  - runner_id: buffer_v1
+    platform: buffer
+    implementation_type: operational_integration
+    status: candidate
+    operational_status: documented_live_integration
+    formal_certification: pending
+    source: "04_CAPABILITIES/PUBLISHING/control_plane/adapters/BUFFER_V1_ADAPTER.md"
+    upstream: buffer_graphql_api
+    official_interface: true
+    pinned_version: null
+    api_version: graphql
+    authentication_method: bearer_api_key
+    required_scopes: [] # Existing permissions not independently enumerated; no expansion authorized.
+    last_reviewed: "2026-12-10"
+    operational_readback_date: "2026-09-13"
+    last_successful_production_execution: null
+    known_deprecation_date: null
+    replacement_candidate: "Official Buffer asset-ID upload; sandbox evaluation pending"
+    migration_watch: "December 8 legacy link attachment removal; audit actual calling code and schema"
+    rollback_target: "Verified WordPress HTTPS media pathway, where still supported; manual Buffer publishing"
+    staging_validation_required: true
