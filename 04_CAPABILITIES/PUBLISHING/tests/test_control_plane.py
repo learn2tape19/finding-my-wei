@@ -315,7 +315,7 @@ class TestReceiptConformsToSchema:
         )
 
         # Validate structure
-        assert receipt["schema_version"] == "1.0"
+        assert receipt["schema_version"] == "1.1"
         assert receipt["publication_id"] == "test_pub"
         assert receipt["package_hash"].startswith("sha256:")
         assert receipt["status"] == "PUBLISHED"
@@ -347,7 +347,7 @@ class TestDuplicateProtection:
             # Create first receipt
             receipt1 = create_receipt(
                 publication_id="test_dup",
-                package_hash="sha256:dup123" + "0" * 58,
+                package_hash="sha256:d0b123" + "0" * 58,
                 destination_id="test.dest",
                 agent="test_adapter",
                 status="PUBLISHED",
@@ -365,7 +365,7 @@ class TestDuplicateProtection:
                 str(receipt_dir),
                 publication_id="test_dup",
                 destination_id="test.dest",
-                package_hash="sha256:dup123" + "0" * 58,
+                package_hash="sha256:d0b123" + "0" * 58,
             )
 
             assert found is not None

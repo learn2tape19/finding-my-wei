@@ -239,7 +239,7 @@ def test_receipt_format():
         verification_checked_at="2026-08-10T14:00:00Z",
         verification_details="Verified",
     )
-    assert receipt["schema_version"] == "1.0"
+    assert receipt["schema_version"] == "1.1"
     assert receipt["publication_id"] == "test_pub"
     assert receipt["package_hash"].startswith("sha256:")
     assert receipt["status"] == "PUBLISHED"
@@ -253,7 +253,7 @@ def test_duplicate_detection():
         receipt_dir = Path(tmpdir)
         receipt1 = create_receipt(
             publication_id="test_dup",
-            package_hash="sha256:dup123" + "0" * 58,
+            package_hash="sha256:d0b123" + "0" * 58,
             destination_id="test.dest",
             agent="test_adapter",
             status="PUBLISHED",
@@ -266,7 +266,7 @@ def test_duplicate_detection():
             str(receipt_dir),
             publication_id="test_dup",
             destination_id="test.dest",
-            package_hash="sha256:dup123" + "0" * 58,
+            package_hash="sha256:d0b123" + "0" * 58,
         )
         assert found is not None
         assert found["remote_id"] == "remote_999"

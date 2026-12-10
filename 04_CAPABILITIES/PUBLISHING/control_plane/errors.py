@@ -74,3 +74,18 @@ class AssetHashMismatchError(ControlPlaneError):
 class UncertainWriteError(ControlPlaneError):
     """A remote write may have happened. Must not be retried before reconciliation."""
     error_class = "WRITE_OUTCOME_UNCERTAIN"
+
+
+class ReceiptHistoryError(ControlPlaneError):
+    """Deployment history cannot be fully trusted, so nothing may be deployed."""
+    error_class = "FAILED_REQUIRES_FOUNDER"
+
+
+class ConcurrentExecutionError(ControlPlaneError):
+    """Another deployment or reconciliation holds the execution lock."""
+    error_class = "FAILED_REQUIRES_FOUNDER"
+
+
+class PayloadBindingError(ControlPlaneError):
+    """The payload cannot be tied to the Founder-approved package."""
+    error_class = "HASH_MISMATCH"

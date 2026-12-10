@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "finding-my-wei://publishing/reconciliation.schema.json",
+  "title": "Finding My Wei Reconciliation",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "record_type",
+    "schema_version",
+    "publication_id",
+    "destination_id",
+    "package_hash",
+    "reconciliation_id",
+    "remote_state",
+    "operator",
+    "reconciled_at",
+    "decision"
+  ],
+  "properties": {
+    "record_type": {
+      "const": "reconciliation"
+    },
+    "schema_version": {
+      "const": "1.0"
+    },
+    "publication_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "destination_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "package_hash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "reconciliation_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "intent_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "original_receipt": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "file",
+        "sha256"
+      ],
+      "properties": {
+        "file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "remote_state": {
+      "type": "object",
+      "required": [
+        "post_exists",
+        "observation"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "post_exists": {
+          "type": "boolean"
+        },
+        "remote_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "observation": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "operator": {
+      "type": "string",
+      "minLength": 1
+    },
+    "reconciled_at": {
+      "type": "string",
+      "minLength": 1
+    },
+    "decision": {
+      "enum": [
+        "CONFIRMED_APPLIED",
+        "CONFIRMED_NOT_APPLIED"
+      ]
+    }
+  }
+}

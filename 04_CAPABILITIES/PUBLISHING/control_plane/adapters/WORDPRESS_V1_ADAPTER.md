@@ -210,9 +210,10 @@ Same strategy as categories:
   response, or a renamed slug) is recorded as `WRITE_OUTCOME_UNCERTAIN`. So is any failure after
   `publish()` returned. The orchestrator then refuses that publication and destination, whatever
   the package hash.
-- **Reconciliation (Founder):** check the destination, then move the receipt into a subfolder of
-  the receipts folder, for example `reconciled/`. Do not delete it.
-- Concurrent runs of the same publication are not guarded.
+- **Reconciliation:** check the destination, then record it with
+  `python -m control_plane.reconcile`. Never edit, move or delete a record.
+- One execution at a time per receipts folder.
+- See `SCHEMAS/RECEIPT_CONTRACT_AMENDMENT_1_1.md`.
 
 ## Scheduling Behavior
 

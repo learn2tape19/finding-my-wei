@@ -53,6 +53,10 @@ _CANONICAL_SLUG = re.compile(r"[a-z0-9]+(?:[-_]+[a-z0-9]+)*")
 class WordPressHTTPError(Exception):
     """WordPress HTTP error with redacted secrets."""
 
+    # Failed reads and definite rejections change nothing. Writes of unknown
+    # outcome are raised as WordPressUncertainWriteError instead.
+    write_not_applied = True
+
     def __init__(self, status: int, message: str, details: Optional[Dict] = None):
         self.status = status
         self.message = message
@@ -95,14 +99,61 @@ class WordPressUncertainWriteError(WordPressHTTPError):
     """
 
     error_class = "WRITE_OUTCOME_UNCERTAIN"
+    write_not_applied = False
 
 
 class DuplicateCheckError(RuntimeError):
     """The duplicate check could not give a definite answer, so nothing is written."""
 
+    write_not_applied = True
+
+
+class TaxonomyError(ValueError):
+    """A category or tag could not be resolved; raised before any write."""
+
+    write_not_applied = True
+
 
 def _is_post(record: Any) -> bool:
     return isinstance(record, dict) and type(record.get("id")) is int
+
+
+def _normal(value: Any) -> Any:
+    """Ignore only line-ending and surrounding-whitespace differences."""
+    if isinstance(value, str):
+        return value.replace("\r\n", "\n").strip()
+    return value
+
+
+def _utc(value: str) -> datetime:
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+
+def _differences(sent: Dict[str, Any], post: Dict[str, Any]) -> List[str]:
+    """Fields of an edit-context readback that do not match the request."""
+    wrong = []
+    for key, value in sent.items():
+        actual = post.get(key)
+        if key in ("title", "content", "excerpt"):
+            actual = actual.get("raw") if isinstance(actual, dict) else None
+        if key == "date":
+            try:
+                same = _utc(post["date_gmt"]) == _utc(value) if _has_zone(value) \
+                    else _utc(actual) == _utc(value)
+            except (KeyError, TypeError, ValueError):
+                same = False
+        elif key in ("categories", "tags"):
+            same = isinstance(actual, list) and sorted(actual) == sorted(value)
+        else:
+            same = _normal(actual) == _normal(value)
+        if not same:
+            wrong.append(key)
+    return wrong
+
+
+def _has_zone(value: str) -> bool:
+    return value.endswith("Z") or "+" in value[10:] or "-" in value[10:]
 
 
 class _RefuseRedirects(urllib.request.HTTPRedirectHandler):
@@ -439,7 +490,7 @@ class WordPressClient:
 
             # Fail closed on ambiguity
             if len(exact_matches) > 1:
-                raise ValueError(f"Ambiguous category name '{category_name}': found {len(exact_matches)} exact matches")
+                raise TaxonomyError(f"Ambiguous category name '{category_name}': found {len(exact_matches)} exact matches")
 
             # Return single match or None
             return exact_matches[0] if exact_matches else None
@@ -479,7 +530,7 @@ class WordPressClient:
 
             # Fail closed on ambiguity
             if len(exact_matches) > 1:
-                raise ValueError(f"Ambiguous tag name '{tag_name}': found {len(exact_matches)} exact matches")
+                raise TaxonomyError(f"Ambiguous tag name '{tag_name}': found {len(exact_matches)} exact matches")
 
             # Return single match or None
             return exact_matches[0] if exact_matches else None
@@ -608,7 +659,7 @@ class WordPressClient:
             "date": response.get("date"),
         }
 
-    def get_post(self, post_id: int) -> Dict[str, Any]:
+    def get_post(self, post_id: int, context: str = "edit") -> Dict[str, Any]:
         """
         Get post by ID.
 
@@ -618,7 +669,7 @@ class WordPressClient:
         Raises:
             WordPressHTTPError: On errors
         """
-        status, response = self._make_request("GET", f"/posts/{post_id}")
+        status, response = self._make_request("GET", f"/posts/{post_id}?context={context}")
 
         if status != 200:
             raise WordPressHTTPError(status, "Cannot fetch post", {})
@@ -667,6 +718,7 @@ class WordPressAdapter(DestinationAdapter):
         self.authenticated = False
         self.preflight_passed = False
         self.site_identity = None
+        self._sent: Optional[Tuple[int, Dict[str, Any]]] = None  # for verify()
 
     def validate(self, payload: Dict[str, Any], destination: Dict[str, Any]) -> None:
         """
@@ -889,8 +941,9 @@ class WordPressAdapter(DestinationAdapter):
                     {},
                 )
 
+        self._sent = (response.get("id"), dict(post_data))
         return {
-            "status": response.get("status", "draft"),
+            "status": response.get("status"),
             "remote_id": str(response.get("id")),
             "public_url": response.get("link"),
             "slug": response.get("slug"),
@@ -921,7 +974,7 @@ class WordPressAdapter(DestinationAdapter):
         for cat_name in category_names:
             category = self.client.find_category_by_name(cat_name)
             if not category:
-                raise ValueError(f"Category '{cat_name}' not found or ambiguous")
+                raise TaxonomyError(f"Category '{cat_name}' not found or ambiguous")
             category_ids.append(category["id"])
 
         return category_ids
@@ -949,7 +1002,7 @@ class WordPressAdapter(DestinationAdapter):
         for tag_name in tag_names:
             tag = self.client.find_tag_by_name(tag_name)
             if not tag:
-                raise ValueError(f"Tag '{tag_name}' not found or ambiguous")
+                raise TaxonomyError(f"Tag '{tag_name}' not found or ambiguous")
             tag_ids.append(tag["id"])
 
         return tag_ids
@@ -1008,6 +1061,15 @@ class WordPressAdapter(DestinationAdapter):
                 "details": "Post exists but basic fields missing",
                 "verified_fields": verified,
             }
+
+        if self._sent and self._sent[0] == post_id:
+            differences = _differences(self._sent[1], post)
+            if differences:
+                return {
+                    "passed": False,
+                    "details": f"Post {post_id} differs from what was sent: {', '.join(differences)}",
+                    "verified_fields": verified,
+                }
 
         return {
             "passed": True,

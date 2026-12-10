@@ -25,8 +25,8 @@ from control_plane.adapters.wordpress_v1 import (
     WordPressUncertainWriteError,
 )
 from control_plane.errors import UncertainWriteError
-from control_plane.orchestrator import DeploymentOrchestrator
-from tests.test_control_plane import _write_package
+from control_plane.receipts import record_reconciliation
+from tests.packages import orchestrator_for, write_package
 
 PAYLOAD = {
     "title": "T", "content": "C", "slug": "approved-slug", "status": "draft",
@@ -184,27 +184,14 @@ def test_uncertain_media_upload_is_reported(monkeypatch):
 
 
 def orchestrate(tmp_path, adapter):
-    _write_package(tmp_path)
-    orchestrator = DeploymentOrchestrator(
-        str(tmp_path / "manifest.json"),
-        str(tmp_path / "approval.json"),
-        str(tmp_path / "registry.yaml"),
-        str(tmp_path / "receipts"),
-        adapter_factory=lambda destination_id: adapter,
-    )
-    manifest = orchestrator.validate_manifest()
-    return lambda: orchestrator.deploy_to_destination(
-        manifest, DESTINATION["destination_id"], PAYLOAD
-    )
+    manifest = write_package(tmp_path, PAYLOAD)
+    orchestrator = orchestrator_for(tmp_path, adapter)
+    return lambda: orchestrator.deploy_to_destination(manifest, DESTINATION["destination_id"])
 
 
-@pytest.mark.parametrize("write", [socket.timeout("timed out"), (201, CREATED)],
-                         ids=["no_response", "written_then_receipt_step_fails"])
+@pytest.mark.parametrize("write", [socket.timeout("timed out"), (201, {**CREATED, "status": "odd"})],
+                         ids=["no_response", "written_in_unknown_state"])
 def test_uncertain_outcome_blocks_redeployment(monkeypatch, tmp_path, write):
-    """
-    The second case: WordPress says "draft", which the receipt schema rejects
-    after the post already exists (tracked separately).
-    """
     site = Site(write=write)
     adapter = adapter_for(monkeypatch, site)
     monkeypatch.setattr(adapter, "authenticate", lambda credentials: None)
@@ -219,11 +206,12 @@ def test_uncertain_outcome_blocks_redeployment(monkeypatch, tmp_path, write):
         deploy()
     assert len(site.requests) == sent
 
-    # Reconciliation keeps the receipt but moves it out of the active folder.
-    done = tmp_path / "receipts" / "reconciled"
-    done.mkdir()
-    for receipt in (tmp_path / "receipts").glob("*.json"):
-        receipt.rename(done / receipt.name)
+    record_reconciliation(
+        str(tmp_path / "receipts"), "pkg_001", DESTINATION["destination_id"],
+        "CONFIRMED_NOT_APPLIED", operator="synthetic-operator", post_exists=False,
+        observation="no such post", intent_id=first["receipt"]["intent_id"],
+        receipt_file=Path(first["receipt_path"]).name,
+    )
     deploy()
     assert len(site.requests) > sent
 
