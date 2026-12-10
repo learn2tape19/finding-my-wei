@@ -6,6 +6,14 @@
 
 ---
 
+## December 10, 2026 status
+
+- **The stored API key is rejected (HTTP 401).** The September verification table below is historical. Authentication is a STOP condition until a new key is verified.
+- Buffer now documents a native upload API, so "no upload capability" under Media requirement is out of date. It is **not adopted**: the WordPress HTTPS pathway remains the only approved media route.
+- Evidence: `04_CAPABILITIES/PUBLISHING/ENGINEERING/PCP_STEWARDSHIP_2026_12_10_EVIDENCE.md`
+
+---
+
 ## Supersession notice
 
 Earlier operational notes and execution handoffs treated the official **Buffer CLI** as the

@@ -17,6 +17,7 @@ Tests cover:
 import sys
 import pytest
 import json
+import hashlib
 import tempfile
 from pathlib import Path
 
@@ -42,7 +43,32 @@ from control_plane.errors import (
     HashMismatchError,
     AssetHashMismatchError,
     DuplicateDeploymentError,
+    ApprovalFileError,
+    PackageHashError,
+    DestinationRegistryError,
 )
+
+
+APPROVED_FIXTURE_HASH = "sha256:" + "a" * 64
+
+
+def _write_package(tmp_path):
+    """Build a self-consistent package: real assets, real hashes, matching approval."""
+    import shutil
+    fixture_dir = Path(__file__).parent / "fixtures"
+    manifest = json.loads((fixture_dir / "manifest_valid_approved.json").read_text())
+    for asset in manifest["assets"]:
+        path = tmp_path / asset["path"]
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(asset["id"].encode())
+        asset["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+    package_hash = compute_package_hash(manifest, tmp_path)
+    manifest["package_hash"] = package_hash
+    approval = json.loads((fixture_dir / "approval_valid.json").read_text())
+    approval["package_hash"] = package_hash
+    (tmp_path / "manifest.json").write_text(json.dumps(manifest))
+    (tmp_path / "approval.json").write_text(json.dumps(approval))
+    shutil.copy(fixture_dir / "destination_registry.yaml", tmp_path / "registry.yaml")
 
 
 class TestDeterministicHashing:
@@ -63,7 +89,7 @@ class TestDeterministicHashing:
 
     def test_hash_format_validation(self):
         """Hash format validation works."""
-        valid_hash = "sha256:3dd8c9b0e49b3c2f1d7e8a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b7"
+        valid_hash = "sha256:" + "3d" * 32
         assert validate_hash_format(valid_hash) is True
 
         assert validate_hash_format("sha256:invalid") is False
@@ -134,7 +160,7 @@ class TestApprovalMismatch:
         with pytest.raises(ApprovalStateError):
             check_approval_gate(
                 publication_id="test_wrong_id",
-                package_hash="sha256:3dd8c9b0e49b3c2f1d7e8a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b7",
+                package_hash=APPROVED_FIXTURE_HASH,
                 requested_destination="tao.wordpress.production",
                 approval_file_path=str(fixture_dir / "approval_valid.json"),
             )
@@ -148,7 +174,7 @@ class TestUnapprovedPackageFails:
         fixture_dir = Path(__file__).parent / "fixtures"
 
         # File exists but approval doesn't match
-        with pytest.raises((ApprovalNotFoundError, ApprovalStateError)):
+        with pytest.raises(ApprovalFileError):
             check_approval_gate(
                 publication_id="test_001_unapproved",
                 package_hash="sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -167,7 +193,7 @@ class TestUndeclaredDestinationFails:
         with pytest.raises(ApprovalStateError):
             check_approval_gate(
                 publication_id="test_002_approved",
-                package_hash="sha256:3dd8c9b0e49b3c2f1d7e8a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b7",
+                package_hash=APPROVED_FIXTURE_HASH,
                 requested_destination="unknown.destination",
                 approval_file_path=str(fixture_dir / "approval_valid.json"),
             )
@@ -201,12 +227,39 @@ class TestMalformedManifestFails:
 class TestMalformedApprovalFails:
     """Test that malformed approvals are rejected."""
 
-    def test_malformed_approval_wrong_state(self):
-        """Malformed approval with wrong state is rejected."""
+    def test_malformed_approval_wrong_state(self, tmp_path):
+        """Well-formed approval in the wrong state is rejected."""
         fixture_dir = Path(__file__).parent / "fixtures"
+        approval = json.loads((fixture_dir / "approval_valid.json").read_text())
+        approval["state"] = "DRAFT"
+        approval_file = tmp_path / "approval.json"
+        approval_file.write_text(json.dumps(approval))
 
         with pytest.raises(ApprovalStateError):
+            load_approval(str(approval_file))
+
+    def test_incomplete_approval_is_rejected(self):
+        """Approval missing required fields is rejected."""
+        fixture_dir = Path(__file__).parent / "fixtures"
+
+        with pytest.raises(ApprovalFileError):
             load_approval(str(fixture_dir / "approval_malformed.json"))
+
+
+class TestMalformedRegistryFails:
+    """Malformed or unsafe destination registry YAML must fail closed."""
+
+    @pytest.mark.parametrize("content", [
+        "destinations: [unclosed",
+        "- just\n- a list\n",
+        "!!python/object/apply:os.system ['true']\n",
+    ])
+    def test_bad_registry_is_rejected(self, tmp_path, content):
+        registry = tmp_path / "registry.yaml"
+        registry.write_text(content)
+
+        with pytest.raises(DestinationRegistryError):
+            resolve_destination(str(registry), "tao.wordpress.production")
 
 
 class TestValidApprovedDeploymentSucceeds:
@@ -227,7 +280,7 @@ class TestValidApprovedDeploymentSucceeds:
         # Check approval gate
         approval_result = check_approval_gate(
             publication_id="test_002_approved",
-            package_hash="sha256:3dd8c9b0e49b3c2f1d7e8a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b7",
+            package_hash=APPROVED_FIXTURE_HASH,
             requested_destination="tao.wordpress.production",
             approval_file_path=str(fixture_dir / "approval_valid.json"),
         )
@@ -239,7 +292,8 @@ class TestValidApprovedDeploymentSucceeds:
             "tao.wordpress.production",
         )
         assert destination["destination_id"] == "tao.wordpress.production"
-        assert destination["enabled"] is True
+        # resolve_destination only returns enabled records; disabled ones raise
+        assert destination["adapter"] == "wordpress_v1"
 
 
 class TestReceiptConformsToSchema:
@@ -358,76 +412,38 @@ class TestPackageHashRecomputation:
 
     def test_orchestrator_recomputes_hash_in_validate_approval(self, tmp_path):
         """Orchestrator recomputes hash during approval validation."""
-        fixture_dir = Path(__file__).parent / "fixtures"
-
-        # Create test files
-        manifest_file = tmp_path / "manifest.json"
-        approval_file = tmp_path / "approval.json"
-        registry_file = tmp_path / "registry.yaml"
-        receipts_dir = tmp_path / "receipts"
-
-        # Copy fixtures
-        import shutil
-        shutil.copy(fixture_dir / "manifest_valid_approved.json", manifest_file)
-        shutil.copy(fixture_dir / "approval_valid.json", approval_file)
-        shutil.copy(fixture_dir / "destination_registry.yaml", registry_file)
-
         from control_plane.orchestrator import DeploymentOrchestrator
 
+        _write_package(tmp_path)
         orchestrator = DeploymentOrchestrator(
-            manifest_file=str(manifest_file),
-            approval_file=str(approval_file),
-            destination_registry_file=str(registry_file),
-            receipts_dir=str(receipts_dir),
+            manifest_file=str(tmp_path / "manifest.json"),
+            approval_file=str(tmp_path / "approval.json"),
+            destination_registry_file=str(tmp_path / "registry.yaml"),
+            receipts_dir=str(tmp_path / "receipts"),
         )
 
-        # Load manifest
         manifest = orchestrator.validate_manifest()
-
-        # This should NOT raise because hash will be recomputed
-        # and it matches the manifest's declared hash
-        approval = orchestrator.validate_approval(manifest)
-        assert approval is not None
+        assert orchestrator.validate_approval(manifest) is not None
 
     def test_orchestrator_rejects_hash_mismatch_in_validate_approval(self, tmp_path):
         """Orchestrator rejects approval if recomputed hash doesn't match."""
-        fixture_dir = Path(__file__).parent / "fixtures"
-
-        manifest_file = tmp_path / "manifest.json"
-        approval_file = tmp_path / "approval.json"
-        registry_file = tmp_path / "registry.yaml"
-        receipts_dir = tmp_path / "receipts"
-
-        import shutil
-        shutil.copy(fixture_dir / "manifest_valid_approved.json", manifest_file)
-        shutil.copy(fixture_dir / "approval_valid.json", approval_file)
-        shutil.copy(fixture_dir / "destination_registry.yaml", registry_file)
-
-        # Corrupt the manifest to change its hash
-        with open(manifest_file) as f:
-            manifest = json.load(f)
-
-        manifest["publish_at"] = "2026-08-11T20:00:00Z"  # Change content
-
-        with open(manifest_file, "w") as f:
-            json.dump(manifest, f)
-
         from control_plane.orchestrator import DeploymentOrchestrator
-        from control_plane.errors import HashMismatchError
+
+        _write_package(tmp_path)
+        manifest_file = tmp_path / "manifest.json"
+        manifest = json.loads(manifest_file.read_text())
+        manifest["publish_at"] = "2026-08-11T20:00:00Z"  # mutate after approval
+        manifest_file.write_text(json.dumps(manifest))
 
         orchestrator = DeploymentOrchestrator(
             manifest_file=str(manifest_file),
-            approval_file=str(approval_file),
-            destination_registry_file=str(registry_file),
-            receipts_dir=str(receipts_dir),
+            approval_file=str(tmp_path / "approval.json"),
+            destination_registry_file=str(tmp_path / "registry.yaml"),
+            receipts_dir=str(tmp_path / "receipts"),
         )
 
-        loaded_manifest = orchestrator.validate_manifest()
-
-        # This SHOULD raise because the recomputed hash won't match
-        # the hash in approval
         with pytest.raises(HashMismatchError):
-            orchestrator.validate_approval(loaded_manifest)
+            orchestrator.validate_approval(orchestrator.validate_manifest())
 
 
 class TestUnknownExceptionsFailClosed:

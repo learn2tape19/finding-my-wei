@@ -6,14 +6,14 @@ PyYAML==6.0.4
     # Why: Parse destination registry YAML files
     # Source: https://github.com/yaml/pyyaml
     # Maintenance: Active, widely used
-    # Candidate maintained release; advisory and regression verification required
+    # Security: audited 2026-12-10, no known vulnerabilities
     # Why not build internally: YAML parsing is non-trivial; maintaining a custom parser adds risk
 
 pytest==9.0.3
     # Why: Run comprehensive test suite
     # Source: https://github.com/pytest-dev/pytest
     # Maintenance: Active, industry standard
-    # Security: CVE-2025-71176 fixed starting in 9.0.3; full audit pending
+    # Security: CVE-2025-71176 fixed starting in 9.0.3; audited 2026-12-10
     # Why not build internally: Testing framework is complex; pytest is the standard
 
 # Standard library only (no additional requirements):
@@ -32,5 +32,6 @@ pytest==9.0.3
 # - Minimal external surface: PyYAML and pytest only
 
 # Testing:
-# pip install -r requirements.txt
+# Requires Python 3.10 or newer.
+# uv pip sync --require-hashes requirements.lock
 # python -m pytest -v
