@@ -12,7 +12,7 @@ Two separate authentication paths; do not read one as evidence about the other.
 
 | Path | Status |
 |---|---|
-| Connected Buffer integration (OAuth) | Reported by the Founder as independently verified by Taylor on December 10. Method and results not attached to this record |
+| Connected Buffer integration (OAuth) | Taylor independently confirmed on December 10 that it exposes `upload_asset` and `list_assets` (Founder-reported). **Availability only:** upload execution is unverified and uncertified |
 | Locally stored API key, direct GraphQL | **Rejected (HTTP 401).** STOP condition for this path only |
 
 The September verification table below is historical. Connector fit and limits:

@@ -7,7 +7,7 @@
 |---|---|
 | Dependency security remediation | **PASS** |
 | Regression suite and dependency audit | **PASS** (6 staging tests skipped: no staging exists) |
-| Connected Buffer integration | Founder-reported: verified by Taylor, 2026-12-10 (not reproduced here) |
+| Connected Buffer integration | `upload_asset` and `list_assets` **availability confirmed** by Taylor, 2026-12-10 (Founder-reported); **live execution unverified** |
 | Locally stored Buffer API key | **Rejected (401)**: a separate authentication path |
 | Buffer native upload, live sandbox | **Not run.** Tracked separately; does not gate this PR |
 | Integrity, permissions, readback, idempotency, rollback | **Not verified live.** Harness ready; documentation and schema findings below |
@@ -166,11 +166,17 @@ read 2026-12-10. **Assessed from documentation; no connector call was made in th
 | Least privilege | OAuth reaches the whole account, including delete and publish-now | **Weaker than a scoped key** |
 | Unattended execution (remote runner) | Interactive OAuth | **No** |
 | Reproducible version pin | Hosted service | No |
-| Native upload certification | No upload tool among the 17 documented | See below |
+| Native upload | `upload_asset`, `list_assets` exposed (not in the public documentation) | **Available; execution unverified, not certified** |
 
-The directory lists 22 tools, more than the 17 documented, and only some names are visible. The work
-order records `upload_asset` and `list_assets` on the connector then in use. Whether an upload path is
-available there is **unresolved**, and it is not approved for use either way.
+| Capability | Status on December 10 |
+|---|---|
+| Connector exposes `upload_asset` and `list_assets` | **Confirmed** by Taylor, independently (Founder-reported; method and output not attached) |
+| A file uploaded through it, read back and byte-compared | **Not verified** |
+| Permissions, idempotency and rollback of that path | **Not verified** |
+| Approval for institutional use | **None.** Native upload stays uncertified |
+
+Buffer's public documentation lists 17 connector tools and neither of these; the connector directory
+lists 22, with only some names visible. This run made no connector call of its own.
 
 **Conclusion:** the connected integration is sufficient for supervised, Founder-approved scheduling and
 readback on the existing WordPress media pathway, subject to the locked-channel check. **No new
