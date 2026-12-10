@@ -228,7 +228,6 @@ destinations:
             print(f"    ✓ Error: {e.message}")
             print(f"    ✓ Orchestrator independently detected mutation before approval")
             print(f"    ✓ No deployment occurred - hash mismatch caught early")
-            return True
         except Exception as e:
             raise AssertionError(
                 f"Expected hash/package error, got {type(e).__name__}: {e}. "

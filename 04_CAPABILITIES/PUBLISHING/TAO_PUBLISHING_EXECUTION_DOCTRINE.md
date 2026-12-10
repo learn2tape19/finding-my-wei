@@ -219,7 +219,8 @@ Enum values are unquoted; `metadata` uses the `GqlEnum` wrapper.
 
 ### Media requirement
 
-Buffer has no upload tool. Images **must** be public HTTPS URLs. Tao uses WordPress media under
+Images **must** be public HTTPS URLs. Buffer's native upload API is not live-certified and is not
+approved for institutional use. Tao uses WordPress media under
 `/wp-content/uploads/`, checksum-verified per §4 before attachment.
 
 ---
