@@ -28,6 +28,9 @@ Founder approval.
 - **Not enforced by code:** the operator name is recorded as typed. Anyone who can write to the
   receipts folder can add a record. Treat folder access as the real boundary.
 
+The authority rule above is accepted institutional policy (2026-12-10). The four #14 items below are
+mandatory before unattended production deployment; a compensating control does not replace them.
+
 ## 3. Required before production certification
 
 | Requirement | Tracked |
@@ -38,7 +41,10 @@ Founder approval.
 | Duplicate lookup with `status=` and `context=edit` under the publishing account's permissions | #9 |
 | Orchestrator credential handling and `preflight()`; it can do neither today | not yet filed |
 | Write intent for any media upload; `upload_media()` has none | not yet filed |
-| Authenticated reconciliation operator, or an accepted compensating control | not yet filed |
+| **Unattended only:** authenticated reconciliation authority | #14 |
+| **Unattended only:** protected append-only records | #14 |
+| **Unattended only:** tamper detection | #14 |
+| **Unattended only:** execution and reconciliation privileges separated | #14 |
 | Unattended runner and its authentication, using the publishing environment | #14 |
 | Buffer native media, if used | #12 |
 
