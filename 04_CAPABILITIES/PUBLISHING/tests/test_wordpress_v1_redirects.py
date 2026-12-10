@@ -37,6 +37,7 @@ class Server:
 
     def __init__(self, tls=None):
         self.seen, self.status, self.location = [], 200, None
+        self.agents = []
         owner = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -45,6 +46,7 @@ class Server:
 
             def handle_any(self):
                 self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                owner.agents.append(self.headers.get("User-Agent"))
                 owner.seen.append((self.command, self.headers.get("Authorization")))
                 body = json.dumps({"id": 1}).encode()
                 self.send_response(owner.status)
@@ -184,3 +186,15 @@ def test_untrusted_certificate_is_still_rejected(servers, certificate, call):
     with pytest.raises(WordPressHTTPError):
         CALLS[call](client_for(secure))
     assert secure.seen == []
+
+
+@pytest.mark.parametrize("call", CALLS)
+def test_requests_identify_the_institution(servers, call):
+    server = servers()
+
+    CALLS[call](client_for(server))
+
+    assert server.agents == [wordpress_v1.USER_AGENT]
+    assert wordpress_v1.USER_AGENT.startswith("FindingMyWei-")
+    for browser in ("mozilla", "chrome", "safari", "webkit", "gecko"):
+        assert browser not in wordpress_v1.USER_AGENT.lower()

@@ -98,11 +98,17 @@ class _RefuseRedirects(urllib.request.HTTPRedirectHandler):
 
 _OPENER = urllib.request.build_opener(_RefuseRedirects)
 
+# Names the real client. Never imitate a browser: if a site blocks this name,
+# the site owner decides whether to allow it.
+USER_AGENT = "FindingMyWei-PublishingControlPlane/1.0"
+
 
 def _build_request(
     url: str, body: Optional[bytes], headers: Dict[str, str], auth_header: str, method: str
 ) -> urllib.request.Request:
-    req = urllib.request.Request(url, data=body, headers=headers, method=method)
+    req = urllib.request.Request(
+        url, data=body, headers={**headers, "User-Agent": USER_AGENT}, method=method
+    )
     # Second safeguard: unredirected headers are never copied to a redirect target.
     req.add_unredirected_header("Authorization", auth_header)
     return req
