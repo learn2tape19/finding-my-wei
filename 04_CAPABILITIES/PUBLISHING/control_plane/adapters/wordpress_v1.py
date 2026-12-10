@@ -83,6 +83,39 @@ class WordPressHTTPError(Exception):
         return obj
 
 
+class _RefuseRedirects(urllib.request.HTTPRedirectHandler):
+    """
+    Never follow a redirect on an authenticated request.
+
+    urllib's default copies Authorization to the new location, whatever its origin
+    or scheme, and turns a redirected POST into a GET that can look like success.
+    Returning None makes the 3xx surface as an HTTPError, so the request fails closed.
+    """
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_OPENER = urllib.request.build_opener(_RefuseRedirects)
+
+
+def _build_request(
+    url: str, body: Optional[bytes], headers: Dict[str, str], auth_header: str, method: str
+) -> urllib.request.Request:
+    req = urllib.request.Request(url, data=body, headers=headers, method=method)
+    # Second safeguard: unredirected headers are never copied to a redirect target.
+    req.add_unredirected_header("Authorization", auth_header)
+    return req
+
+
+def _raise_if_redirect(error: urllib.error.HTTPError) -> None:
+    # The Location value is deliberately not reported: it can carry tokens.
+    if 300 <= error.code < 400:
+        raise WordPressHTTPError(
+            error.code, f"Redirect refused for authenticated request (HTTP {error.code})", {}
+        )
+
+
 class WordPressClient:
     """Low-level WordPress REST API client using urllib."""
 
@@ -152,22 +185,20 @@ class WordPressClient:
         self, method: str, url: str, auth_header: str, data: Optional[Dict]
     ) -> Tuple[int, Dict]:
         """Make JSON request."""
-        headers = {
-            "Authorization": auth_header,
-            "Content-Type": "application/json",
-        }
+        headers = {"Content-Type": "application/json"}
 
         body = None
         if data:
             body = json.dumps(data).encode("utf-8")
 
         try:
-            req = urllib.request.Request(url, data=body, headers=headers, method=method)
-            with urllib.request.urlopen(req) as response:
+            req = _build_request(url, body, headers, auth_header, method)
+            with _OPENER.open(req) as response:
                 status = response.status
                 response_data = json.loads(response.read().decode("utf-8"))
                 return status, response_data
         except urllib.error.HTTPError as e:
+            _raise_if_redirect(e)
             try:
                 error_body = json.loads(e.read().decode("utf-8"))
             except Exception:
@@ -230,20 +261,16 @@ class WordPressClient:
 
         body.write(f'--{boundary}--\r\n'.encode())
 
-        headers = {
-            "Authorization": auth_header,
-            "Content-Type": f"multipart/form-data; boundary={boundary}",
-        }
+        headers = {"Content-Type": f"multipart/form-data; boundary={boundary}"}
 
         try:
-            req = urllib.request.Request(
-                url, data=body.getvalue(), headers=headers, method=method
-            )
-            with urllib.request.urlopen(req) as response:
+            req = _build_request(url, body.getvalue(), headers, auth_header, method)
+            with _OPENER.open(req) as response:
                 status = response.status
                 response_data = json.loads(response.read().decode("utf-8"))
                 return status, response_data
         except urllib.error.HTTPError as e:
+            _raise_if_redirect(e)
             try:
                 error_body = json.loads(e.read().decode("utf-8"))
             except Exception:
