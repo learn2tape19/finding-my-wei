@@ -80,7 +80,7 @@ class TestWordPressClientHTTPSRequired(unittest.TestCase):
 class TestWordPressClientPreflightHTTPS(unittest.TestCase):
     """Test HTTPS verification in preflight."""
 
-    @patch("urllib.request.urlopen")
+    @patch("control_plane.adapters.wordpress_v1._OPENER.open")
     def test_preflight_verifies_https(self, mock_urlopen):
         """Preflight verifies HTTPS is in use."""
         client = WordPressClient("https://example.com", "user", "password")
@@ -100,7 +100,7 @@ class TestWordPressClientPreflightHTTPS(unittest.TestCase):
 class TestWordPressAuthenticationMocked(unittest.TestCase):
     """Test authentication with mocked HTTP."""
 
-    @patch("urllib.request.urlopen")
+    @patch("control_plane.adapters.wordpress_v1._OPENER.open")
     def test_successful_authentication(self, mock_urlopen):
         """Successful authentication returns user identity."""
         client = WordPressClient("https://example.com", "testuser", "apppass")
@@ -121,7 +121,7 @@ class TestWordPressAuthenticationMocked(unittest.TestCase):
         self.assertEqual(result["username"], "testuser")
         self.assertEqual(result["user_id"], 1)
 
-    @patch("urllib.request.urlopen")
+    @patch("control_plane.adapters.wordpress_v1._OPENER.open")
     def test_authentication_failure_401(self, mock_urlopen):
         """401 response raises authentication error."""
         client = WordPressClient("https://example.com", "bad", "credentials")
@@ -140,7 +140,7 @@ class TestWordPressAuthenticationMocked(unittest.TestCase):
 class TestWordPressPreflightSequenceBehavioral(unittest.TestCase):
     """Test complete preflight validation with behavioral testing."""
 
-    @patch("urllib.request.urlopen")
+    @patch("control_plane.adapters.wordpress_v1._OPENER.open")
     def test_adapter_preflight_invokes_all_six_gates(self, mock_urlopen):
         """Preflight calls actual adapter.preflight() which verifies all 6 mandatory gates."""
         adapter = WordPressAdapter()
@@ -192,7 +192,7 @@ class TestWordPressPreflightSequenceBehavioral(unittest.TestCase):
         self.assertEqual(results["site_identity"]["username"], "user")
         self.assertTrue(adapter.preflight_passed)
 
-    @patch("urllib.request.urlopen")
+    @patch("control_plane.adapters.wordpress_v1._OPENER.open")
     def test_preflight_failure_no_writes_occur(self, mock_urlopen):
         """When ANY mandatory gate fails, NO writes occur."""
         adapter = WordPressAdapter()
@@ -227,7 +227,7 @@ class TestWordPressPreflightSequenceBehavioral(unittest.TestCase):
 class TestMediaUploadMocked(unittest.TestCase):
     """Test media upload with mocked HTTP."""
 
-    @patch("urllib.request.urlopen")
+    @patch("control_plane.adapters.wordpress_v1._OPENER.open")
     def test_media_upload_preserves_exact_file(self, mock_urlopen):
         """Media upload uses exact file contents."""
         client = WordPressClient("https://example.com", "user", "password")
@@ -250,7 +250,7 @@ class TestMediaUploadMocked(unittest.TestCase):
         self.assertEqual(result["source_url"], "https://example.com/wp-content/uploads/2026/08/image.png")
         self.assertEqual(result["alt_text"], "Test image")
 
-    @patch("urllib.request.urlopen")
+    @patch("control_plane.adapters.wordpress_v1._OPENER.open")
     def test_media_upload_preserves_declared_mime_type(self, mock_urlopen):
         """Media upload transmits declared MIME type in multipart header."""
         client = WordPressClient("https://example.com", "user", "password")
@@ -290,7 +290,7 @@ class TestMediaUploadMocked(unittest.TestCase):
 class TestCategoryResolutionBehavioral(unittest.TestCase):
     """Test category resolution with behavioral testing."""
 
-    @patch("urllib.request.urlopen")
+    @patch("control_plane.adapters.wordpress_v1._OPENER.open")
     def test_category_zero_exact_matches(self, mock_urlopen):
         """Category with zero exact matches returns None."""
         client = WordPressClient("https://example.com", "user", "password")
@@ -305,7 +305,7 @@ class TestCategoryResolutionBehavioral(unittest.TestCase):
         result = client.find_category_by_name("Nonexistent")
         self.assertIsNone(result)
 
-    @patch("urllib.request.urlopen")
+    @patch("control_plane.adapters.wordpress_v1._OPENER.open")
     def test_category_one_exact_match(self, mock_urlopen):
         """Category with one exact match returns that match."""
         client = WordPressClient("https://example.com", "user", "password")
@@ -325,7 +325,7 @@ class TestCategoryResolutionBehavioral(unittest.TestCase):
         self.assertEqual(result["id"], 1)
         self.assertEqual(result["name"], "News")
 
-    @patch("urllib.request.urlopen")
+    @patch("control_plane.adapters.wordpress_v1._OPENER.open")
     def test_category_multiple_exact_matches_fails_closed(self, mock_urlopen):
         """Category with multiple exact matches raises ValueError (ambiguity)."""
         client = WordPressClient("https://example.com", "user", "password")
@@ -347,7 +347,7 @@ class TestCategoryResolutionBehavioral(unittest.TestCase):
 class TestTagResolutionBehavioral(unittest.TestCase):
     """Test tag resolution with behavioral testing."""
 
-    @patch("urllib.request.urlopen")
+    @patch("control_plane.adapters.wordpress_v1._OPENER.open")
     def test_tag_zero_exact_matches(self, mock_urlopen):
         """Tag with zero exact matches returns None."""
         client = WordPressClient("https://example.com", "user", "password")
@@ -362,7 +362,7 @@ class TestTagResolutionBehavioral(unittest.TestCase):
         result = client.find_tag_by_name("Nonexistent")
         self.assertIsNone(result)
 
-    @patch("urllib.request.urlopen")
+    @patch("control_plane.adapters.wordpress_v1._OPENER.open")
     def test_tag_one_exact_match(self, mock_urlopen):
         """Tag with one exact match returns that match."""
         client = WordPressClient("https://example.com", "user", "password")
@@ -382,7 +382,7 @@ class TestTagResolutionBehavioral(unittest.TestCase):
         self.assertEqual(result["id"], 10)
         self.assertEqual(result["name"], "python")
 
-    @patch("urllib.request.urlopen")
+    @patch("control_plane.adapters.wordpress_v1._OPENER.open")
     def test_tag_multiple_exact_matches_fails_closed(self, mock_urlopen):
         """Tag with multiple exact matches raises ValueError (ambiguity)."""
         client = WordPressClient("https://example.com", "user", "password")
@@ -404,7 +404,7 @@ class TestTagResolutionBehavioral(unittest.TestCase):
 class TestPostCreationMocked(unittest.TestCase):
     """Test post creation."""
 
-    @patch("urllib.request.urlopen")
+    @patch("control_plane.adapters.wordpress_v1._OPENER.open")
     def test_draft_post_creation(self, mock_urlopen):
         """Draft post is created with correct status."""
         client = WordPressClient("https://example.com", "user", "password")
@@ -438,7 +438,7 @@ class TestPostCreationMocked(unittest.TestCase):
 class TestScheduledPostMocked(unittest.TestCase):
     """Test scheduled post creation."""
 
-    @patch("urllib.request.urlopen")
+    @patch("control_plane.adapters.wordpress_v1._OPENER.open")
     def test_scheduled_post_creation_with_exact_time(self, mock_urlopen):
         """Scheduled post has exact time preserved."""
         client = WordPressClient("https://example.com", "user", "password")
@@ -556,7 +556,7 @@ class TestVerificationMismatchFails(unittest.TestCase):
 class TestIdempotencyNoDuplicate(unittest.TestCase):
     """Test safe retry does not duplicate post."""
 
-    @patch("urllib.request.urlopen")
+    @patch("control_plane.adapters.wordpress_v1._OPENER.open")
     def test_retry_finds_existing_post_by_slug(self, mock_urlopen):
         """Retry finds existing post and doesn't create duplicate."""
         adapter = WordPressAdapter()
@@ -598,7 +598,7 @@ class TestIdempotencyNoDuplicate(unittest.TestCase):
 class TestErrorMapping401(unittest.TestCase):
     """Test error mapping: 401 -> BLOCKED_AUTH."""
 
-    @patch("urllib.request.urlopen")
+    @patch("control_plane.adapters.wordpress_v1._OPENER.open")
     def test_401_maps_to_auth_error(self, mock_urlopen):
         """401 response indicates authentication failure."""
         import urllib.error
@@ -618,7 +618,7 @@ class TestErrorMapping401(unittest.TestCase):
 class TestErrorMapping403(unittest.TestCase):
     """Test error mapping: 403 -> BLOCKED_AUTH."""
 
-    @patch("urllib.request.urlopen")
+    @patch("control_plane.adapters.wordpress_v1._OPENER.open")
     def test_403_maps_to_auth_error(self, mock_urlopen):
         """403 response indicates permission failure."""
         import urllib.error
@@ -638,7 +638,7 @@ class TestErrorMapping403(unittest.TestCase):
 class TestErrorMappingTransient(unittest.TestCase):
     """Test error mapping: 429/5xx -> FAILED_TRANSIENT."""
 
-    @patch("urllib.request.urlopen")
+    @patch("control_plane.adapters.wordpress_v1._OPENER.open")
     def test_429_indicates_transient_error(self, mock_urlopen):
         """429 (rate limited) is transient."""
         import urllib.error
@@ -658,7 +658,7 @@ class TestErrorMappingTransient(unittest.TestCase):
 class TestErrorMappingUnknown(unittest.TestCase):
     """Test error mapping: unknown -> fail-closed."""
 
-    @patch("urllib.request.urlopen")
+    @patch("control_plane.adapters.wordpress_v1._OPENER.open")
     def test_unknown_error_is_not_transient(self, mock_urlopen):
         """Unknown error should not be assumed safe to retry."""
         import urllib.error
