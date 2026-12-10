@@ -98,6 +98,19 @@ def _now() -> str:
     return datetime.utcnow().isoformat() + "Z"
 
 
+def _flush(descriptor: int) -> None:
+    """
+    Push data to stable storage.
+
+    On macOS fsync() can leave data in the drive's cache; F_FULLFSYNC does not.
+    Any failure propagates, so nothing is dispatched on an unsaved intent.
+    """
+    if hasattr(fcntl, "F_FULLFSYNC"):
+        fcntl.fcntl(descriptor, fcntl.F_FULLFSYNC)
+    else:
+        os.fsync(descriptor)
+
+
 def _append(directory: Path, record: Dict[str, Any]) -> str:
     """
     Durably add one record without ever replacing another.
@@ -112,7 +125,7 @@ def _append(directory: Path, record: Dict[str, Any]) -> str:
     with open(temporary, "x") as f:
         json.dump(record, f, indent=2)
         f.flush()
-        os.fsync(f.fileno())
+        _flush(f.fileno())
     os.link(temporary, final)  # fails rather than overwrite
     os.unlink(temporary)
     for folder in (directory, directory.parent):
@@ -121,6 +134,8 @@ def _append(directory: Path, record: Dict[str, Any]) -> str:
             os.fsync(handle)
         finally:
             os.close(handle)
+    with open(final, "rb") as f:
+        _flush(f.fileno())  # after the link, so the name reaches the drive too
     return str(final)
 
 

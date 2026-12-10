@@ -508,3 +508,28 @@ def test_operator_command_lists_and_records(tmp_path, capsys):
     main(base + ["--decision", "CONFIRMED_NOT_APPLIED", "--operator", "synthetic-operator",
                  "--observation", "no post", "--intent-id", result["receipt"]["intent_id"]])
     assert History(str(receipts_dir(tmp_path))).unresolved(PUB, DEST) == []
+
+
+def test_unsaved_intent_means_nothing_is_dispatched(tmp_path, monkeypatch):
+    from control_plane import receipts
+
+    def failing(descriptor):
+        raise OSError("flush failed")
+
+    adapter = Adapter()
+    deploy, _ = setup(tmp_path, adapter)
+    monkeypatch.setattr(receipts, "_flush", failing)
+    with pytest.raises(OSError):
+        deploy()  # the failure receipt cannot be saved either
+    assert adapter.received == []
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS only")
+def test_records_use_a_full_flush_on_macos(tmp_path, monkeypatch):
+    from control_plane import receipts
+
+    calls, real = [], receipts.fcntl.fcntl
+    monkeypatch.setattr(receipts.fcntl, "fcntl",
+                        lambda fd, op, *a: calls.append(op) or real(fd, op, *a))
+    write_receipt(GOOD, str(tmp_path))
+    assert calls.count(receipts.fcntl.F_FULLFSYNC) == 2

@@ -6,7 +6,7 @@
 |---|---|---|
 | 1. History fails closed | Every record is read and validated; any failure raises | corrupt and unreadable records, all three folders |
 | 2. Append-only reconciliation | `record_reconciliation()`, `control_plane.reconcile`; references intent and original receipt by hash | originals unchanged; edited or deleted original rejected |
-| 3. Durable write intent | Flushed to disk before `publish()` | interrupt, killed process, failed receipt write |
+| 3. Durable write intent | Flushed to stable storage (`F_FULLFSYNC` on macOS) before `publish()` | interrupt, killed process, failed receipt write |
 | 4. Verification | `success` is false unless `verification.passed` is `True`; WordPress readback now compares title, content, excerpt, slug, status, date, terms, author, media | mismatch cases |
 | 5. Single execution | Non-blocking file lock per receipts folder | second thread refused; lock freed on crash |
 | 6. Contract 1.1 | `SCHEMAS/RECEIPT_CONTRACT_AMENDMENT_1_1.md` | state mapping, 1.0 fixtures |
@@ -34,6 +34,9 @@ changes it. `deploy_all` now gives each destination its own approved payload.
 
 ## Not covered
 
+- Intents cover orchestrated `publish()` only. `upload_media()` has no orchestrated path; any future one
+  needs its own intent.
+- Durability was not tested by cutting power.
 - The lock covers one machine and one receipts folder. **Run publishing from one place only.**
 - Deleting both an intent and its receipt is not detected. Keep the folder under version control.
 - Operator names are recorded, not authenticated.
