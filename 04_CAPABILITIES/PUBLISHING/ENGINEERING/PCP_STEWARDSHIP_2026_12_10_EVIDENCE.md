@@ -194,3 +194,22 @@ certification, which stays open along with WordPress staging.
 
 Dependency pins: revert the PR, or restore `pytest==7.4.3` / `PyYAML==6.0.1` from commit `4d6efe5`
 (this reintroduces CVE-2025-71176). Nothing was deployed.
+
+## 6. Merge record and final status
+
+**Merged 2026-12-10 20:18 UTC:** PR #11 into `main` as merge commit
+`4f5cd8dd20528398324a3526e9be0b9278977b9a` (parents `4d6efe5`, `7ba13e7`; branch history preserved).
+Approved by the Founder after architectural review.
+
+**Verified on a clean clone of the merge commit:** its tree matches the reviewed head; 92 passed,
+6 skipped on Python 3.14.3 and 3.14.10; the four script runners exit 0; pip-audit (PyPI and OSV)
+reports no known vulnerabilities.
+
+**Dependency remediation: CLOSED.** Remaining work, tracked separately:
+
+| Work | Issue |
+|---|---|
+| Buffer native media certification | #12 |
+| SiteGround staging recovery and PCP-CERT-001 | #9 |
+| Maintained Python runtime patch evaluation | #13 |
+| Unattended publishing runner authentication | #14 |
