@@ -2,7 +2,7 @@
 
 **Founder decision:** Recommendations approved, 2026-12-10.
 **Authority:** Runner Stewardship Standard. Approval covers investigation, remediation, sandbox testing and verified infrastructure-only promotion; not public launch or permission expansion.
-**Status:** Dependency remediation verified; Buffer live sandbox blocked on credential. See [evidence](PCP_STEWARDSHIP_2026_12_10_EVIDENCE.md).
+**Status:** Dependency remediation verified; Buffer upload certification open and tracked separately. See [evidence](PCP_STEWARDSHIP_2026_12_10_EVIDENCE.md).
 
 ## Dependency security
 

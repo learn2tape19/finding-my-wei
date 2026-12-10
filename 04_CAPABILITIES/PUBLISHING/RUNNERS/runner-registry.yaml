@@ -159,7 +159,8 @@ runners:
     required_scopes: [] # Existing permissions not independently enumerated; no expansion authorized.
     last_reviewed: "2026-12-10"
     operational_readback_date: "2026-09-13"
-    current_blocker: "2026-12-10: stored API key rejected (HTTP 401); live readback and upload sandbox blocked"
+    current_blocker: "2026-12-10: locally stored API key rejected (HTTP 401); direct GraphQL and upload sandbox blocked"
+    connected_integration: "OAuth connector; Founder-reported independent verification by Taylor 2026-12-10; separate from the local key"
     last_successful_production_execution: null
     known_deprecation_date: null
     replacement_candidate: "Official Buffer asset-ID upload; sandbox evaluation pending"

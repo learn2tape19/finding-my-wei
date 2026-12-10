@@ -7,7 +7,9 @@
 |---|---|
 | Dependency security remediation | **PASS** |
 | Regression suite and dependency audit | **PASS** (6 staging tests skipped: no staging exists) |
-| Buffer native upload, live sandbox | **BLOCKED**: institutional API key rejected (401) |
+| Connected Buffer integration | Founder-reported: verified by Taylor, 2026-12-10 (not reproduced here) |
+| Locally stored Buffer API key | **Rejected (401)**: a separate authentication path |
+| Buffer native upload, live sandbox | **Not run.** Tracked separately; does not gate this PR |
 | Integrity, permissions, readback, idempotency, rollback | **Not verified live.** Harness ready; documentation and schema findings below |
 
 ## 1. Dependencies
@@ -49,6 +51,8 @@ tested. **The machine interpreter is several patch releases behind and was not c
 | Candidate pins, corrected tests | 3.14.3 | 71 passed, 6 skipped |
 | Candidate lock, corrected tests + sandbox tests | 3.14.10 | 75 passed, 6 skipped |
 
+| Final correction pass | 3.14.3 and 3.14.10 | 92 passed, 6 skipped; 4 script runners exit 0; pip-audit (PyPI and OSV) clean |
+
 The four script runners (`run_tests.py`, `run_complete_tests.py`, `run_remediation_tests.py`,
 `test_remediation_behavioral.py`) exit 0.
 
@@ -71,6 +75,9 @@ No file under `control_plane/` changed except the new lock file and `requirement
 
 Added coverage: incomplete approval, and malformed or unsafe registry YAML (3 cases).
 
+The correction pass also removed a `return True` from `test_orchestrator_recomputes_hash_on_mutation`; its
+assertions are unchanged and its pytest warning is gone.
+
 Several of these tests guard the approval gate, so **before this change that gate had less test
 coverage than the suite suggested.**
 
@@ -78,21 +85,23 @@ coverage than the suite suggested.**
 
 - A missing approval file raises `ApprovalFileError`, never `ApprovalNotFoundError`. It still fails closed.
 - `datetime.utcnow()` deprecation warnings in `receipts.py` and `wordpress_v1.py`.
-- `test_orchestrator_recomputes_hash_on_mutation` returns a value instead of only asserting.
 - Compiled `.pyc` files are tracked in git, so running the suite dirties the tree.
 
 ## 3. Buffer native upload
 
-### Blocker
+### Local API key (separate from the connected integration)
 
 `{ account { id } }` with the stored key returns HTTP 401, `UNAUTHENTICATED`, "Access token is not
 valid". The adapter records a successful read on 2026-09-13 and the config file was last modified
 2026-08-18, so the key was revoked or expired server-side. Why was not determined. No other
 credential was searched for or created.
 
-Consequences: queue readback, duplicate checks and any new scheduling through the API are
-unavailable. Posts already scheduled live on Buffer's servers and do not use this key; their state
-could **not** be re-verified in this run.
+Consequences are limited to direct GraphQL with this key, including the upload harness. It says
+nothing about the connected integration. The queue was **not** re-verified by this run.
+
+The Founder reports that Taylor independently verified the connected Buffer integration on
+December 10. This record has no method or output for that check, and this run did not reproduce it:
+no Buffer connector was connected in its session, and none was added.
 
 ### What this run touched
 
@@ -118,26 +127,62 @@ Source: https://developers.buffer.com/guides/hosting-media.md
 - Limits: 30 uploads per minute, 300 per hour.
 - No code in this repository calls Buffer, so there are no legacy link-attachment call sites to migrate.
 
-### To finish the evaluation
+### Sandbox harness (not yet run against Buffer)
 
-Founder creates a Buffer API key with `assets:write`, `assets:read` and post read access, stores it
-in `~/.config/buffer/config.json`, then:
+`ENGINEERING/buffer_media_sandbox.py` uploads two identical synthetic PNGs, compares stored bytes,
+checks refusal of a bad key, a foreign organization and a bad format, terminates an unfinished
+upload, and compares the scheduled and draft queue before and after.
 
-```
-python3 04_CAPABILITIES/PUBLISHING/ENGINEERING/buffer_media_sandbox.py \
-  --organization 6a3d317b545b077504a4771b --receipt buffer_sandbox_receipt.json
-```
+Safeguards, covered by offline tests against a local fake (they verify the harness, **not** Buffer):
 
-The harness uploads two identical synthetic PNGs, compares stored bytes, checks refusal of a bad
-key, a foreign organization and a bad format, terminates an unfinished upload, and compares the
-scheduled/draft queue before and after. It refuses GraphQL mutations. Its offline tests
-(`tests/test_buffer_media_sandbox.py`) verify the harness against a local fake, **not** Buffer.
+- GraphQL mutations are refused; redirects are not followed.
+- The key is sent only to Buffer's two endpoints (or `http://127.0.0.1` in tests); media is fetched
+  without it, only over HTTPS from the documented storage host.
+- Receipts keep an allow-list of fields: no storage URLs or response bodies. They are created
+  owner-only and never overwrite an earlier file. Errors never echo service text.
+- A failure after upload still records created asset IDs and takes the closing queue snapshot.
 
-Not covered by the harness: whether a token without `assets:write` gets 403 (needs a second,
-narrower key), JPEG handling, and attaching an asset to a post (no isolated test channel exists).
+It needs an API key with `assets:write`, `assets:read` and post read access. Creating one is a
+Founder decision and is **not requested now**. Not covered: a token lacking `assets:write`, JPEG
+handling, and attaching an asset to a post (no isolated test channel exists).
 
-**Recommendation:** keep the WordPress-hosted media pathway. Do not adopt native upload until the
+**Recommendation:** keep the WordPress-hosted media pathway. Do not adopt native upload until a
 live run shows byte preservation.
+
+## 4. Can the connected integration meet institutional requirements?
+
+Sources: https://developers.buffer.com/guides/integrations/mcp.md and the connector directory entry,
+read 2026-12-10. **Assessed from documentation; no connector call was made in this run.**
+
+| Requirement (BUFFER_V1_ADAPTER) | Connector | Fit |
+|---|---|---|
+| Resolve account and organization | `get_account` | Yes |
+| Resolve destinations by ID; check disconnected and locked | `list_channels`, `get_channel` ("connection status") | Disconnected: yes. **Locked: confirm in a live read** |
+| Duplicate-check the window | `list_posts` with `dueAt`, channel and status filters | Yes |
+| Create approved objects with WordPress HTTPS media | `create_post` with asset `url` | Yes |
+| Independent readback and reconciliation | `get_post` | Yes. Doctrine still requires it, even though Buffer says it is unnecessary |
+| Receipts | None; the operator writes them | Manual |
+| Idempotency | None documented | Manual duplicate check |
+| Least privilege | OAuth reaches the whole account, including delete and publish-now | **Weaker than a scoped key** |
+| Unattended execution (remote runner) | Interactive OAuth | **No** |
+| Reproducible version pin | Hosted service | No |
+| Native upload certification | No upload tool among the 17 documented | See below |
+
+The directory lists 22 tools, more than the 17 documented, and only some names are visible. The work
+order records `upload_asset` and `list_assets` on the connector then in use. Whether an upload path is
+available there is **unresolved**, and it is not approved for use either way.
+
+**Conclusion:** the connected integration is sufficient for supervised, Founder-approved scheduling and
+readback on the existing WordPress media pathway, subject to the locked-channel check. **No new
+locally stored API key is needed for that.** Revisit when an unattended runner is engineered, which
+will need a scoped credential. Connecting additional clients is itself an access grant and needs
+Founder approval.
+
+## 5. Merge readiness
+
+This PR changes dependency pins, tests, documentation and an uninvoked sandbox script. No control
+plane code, workflow, credential or publication changes. It does not depend on Buffer live
+certification, which stays open along with WordPress staging.
 
 ## Rollback
 

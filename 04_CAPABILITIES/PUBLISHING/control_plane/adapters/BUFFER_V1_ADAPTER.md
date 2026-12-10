@@ -8,9 +8,15 @@
 
 ## December 10, 2026 status
 
-- **The stored API key is rejected (HTTP 401).** The September verification table below is historical. Authentication is a STOP condition until a new key is verified.
-- Buffer now documents a native upload API, so "no upload capability" under Media requirement is out of date. It is **not adopted**: the WordPress HTTPS pathway remains the only approved media route.
-- Evidence: `04_CAPABILITIES/PUBLISHING/ENGINEERING/PCP_STEWARDSHIP_2026_12_10_EVIDENCE.md`
+Two separate authentication paths; do not read one as evidence about the other.
+
+| Path | Status |
+|---|---|
+| Connected Buffer integration (OAuth) | Reported by the Founder as independently verified by Taylor on December 10. Method and results not attached to this record |
+| Locally stored API key, direct GraphQL | **Rejected (HTTP 401).** STOP condition for this path only |
+
+The September verification table below is historical. Connector fit and limits:
+`04_CAPABILITIES/PUBLISHING/ENGINEERING/PCP_STEWARDSHIP_2026_12_10_EVIDENCE.md` §4.
 
 ---
 
@@ -22,8 +28,8 @@ required execution mechanism, and recorded its absence from `PATH` as a hard Buf
 **That doctrine is obsolete.**
 
 Buffer executes through its first-party **GraphQL API**. The CLI is not required, not installed,
-and not an execution blocker. The credential the CLI originally wrote to local config remains
-valid and is read directly.
+and not an execution blocker. Direct GraphQL access reads the credential the CLI wrote to local
+config; see the December 10 status above for its current state.
 
 Historical records of CLI-based blockage are preserved as evidence of what was believed at that
 checkpoint. They are **not** current execution authority.
@@ -101,7 +107,9 @@ closes the object. Any reconciliation failure in step 8 is a STOP condition.
 
 ## Media requirement
 
-Buffer has **no upload capability**. Every image must be a **public HTTPS URL**.
+Every image must be a **public HTTPS URL**. Buffer documents a native upload API, but it is
+**not live-certified and not approved** for institutional use. The WordPress-hosted pathway remains
+the only approved media route until that certification is complete.
 
 Tao uses WordPress media under `https://taoclinicaltouch.com/wp-content/uploads/`. A URL is
 eligible for attachment only after it passes the checksum rule:
