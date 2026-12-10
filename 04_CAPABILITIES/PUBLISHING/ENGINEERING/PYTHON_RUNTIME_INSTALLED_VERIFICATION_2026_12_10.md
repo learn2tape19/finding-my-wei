@@ -1,41 +1,65 @@
-# Installed python.org 3.14.11: verification (closes #13)
+# Installed python.org 3.14.11: post-install verification (#13)
 
 **Run:** 2026-12-10, macOS 15.8.3 x86_64. Installed by the Founder at 16:46.
+**Status: one acceptance criterion fails. #13 stays open.**
 
-## Result: passes
+## Acceptance criteria
 
-| Check | Result |
+| Criterion | Result |
 |---|---|
-| Installed files | all 3,473 non-cache files of the framework package match the verified installer; extras are pip and documentation |
-| Code signature | Team `BMM5U3QVKW`; no file modified or missing (it reports added files) |
-| Interpreter and TLS | 3.14.11, OpenSSL 3.5.10 |
-| Certificate trust | **fails by default**; passes with `SSL_CERT_FILE=/etc/ssl/cert.pem` (anonymous `GET`, 200) |
-| Publishing environment | `~/.venvs/pcp-publishing-3.14.11`, lock installed with `--require-hashes` |
-| `main` (`bbcb88f`) | 147 passed, 6 skipped; four script runners exit 0 |
-| PR #20 (`8bb9e8d`) | 258 passed, 6 skipped |
-| CPython tests, 11 files | 1,340 run, 51 skipped, pass |
+| Interpreter and OpenSSL versions | **pass**: 3.14.11, OpenSSL 3.5.10 |
+| Existing installation and shell paths unchanged | **FAIL**: see below. The Homebrew 3.14.3 installation itself is intact |
+| Dedicated publishing environment | **pass**: `~/.venvs/pcp-publishing-3.14.11` |
+| Certificate trust with TLS verification on | **pass** |
+| Locked dependencies | **pass**: `requirements.lock`, `--require-hashes` |
+| Regression suite and security audit | **pass** |
+| HTTPS connectivity | **pass** |
+| Rollback rehearsed | **pass** |
 
-**Publishing must run from that environment with `SSL_CERT_FILE=/etc/ssl/cert.pem`.** No scheduled
-publishing runner exists yet (#14), so none was repointed.
+## Failed criterion: the default `python3` changed
 
-## Rollback: rehearsed
+The installer's "UNIX command-line tools" and "Shell profile updater" options stayed selected.
 
-A new environment from the untouched Homebrew keg
-(`/usr/local/Cellar/python@3.14/3.14.3_1`, OpenSSL 3.6.1) installed the lock, passed 147 tests
-(6 skipped) and completed the live read. Rolling back publishing means using that environment.
-Do not run `brew cleanup` on that keg while it is the rollback.
+- 12 links in `/usr/local/bin` (`python3`, `pip3` and others) point to 3.14.11.
+- `~/.zprofile` prepends the framework `bin` to `PATH`.
+- Terminal `python3` no longer sees packages installed for Homebrew's Python (`pandas`, `openpyxl`,
+  `reportlab`, `python-docx`, `python-dotenv` and others). Tools that call their interpreter
+  directly, such as `whisper`, are unaffected.
 
-## Side effect: the machine's default `python3` changed
+**Restore (needs Founder approval; not done, not rehearsed):** `brew link --overwrite python@3.14`,
+then delete the three "Setting PATH for Python 3.14" lines from `~/.zprofile`. The publishing
+environment does not depend on either.
 
-The installer's two optional boxes stayed selected:
+## Verified runtime configuration
 
-- 12 links in `/usr/local/bin` (`python3`, `pip3` and others) now point to 3.14.11;
-- `~/.zprofile` prepends the framework's `bin` to `PATH`.
+| Item | Value |
+|---|---|
+| Interpreter | `/Library/Frameworks/Python.framework/Versions/3.14/bin/python3.14` |
+| Environment | `~/.venvs/pcp-publishing-3.14.11` (call its `bin/python` directly) |
+| Trust | `sitecustomize.py` in the environment sets `SSL_CERT_FILE=/etc/ssl/cert.pem` unless already set |
+| Packages | iniconfig 2.3.1, packaging 26.4, pluggy 1.7.0, Pygments 2.21.0, pytest 9.0.3, PyYAML 6.0.4, pip 26.3 |
 
-Terminal commands that run `python3` no longer see packages installed for Homebrew's Python,
-including `pandas`, `openpyxl`, `reportlab`, `python-docx` and `python-dotenv`. Homebrew's own tools
-(for example `whisper`) call their interpreter directly and are unaffected.
+`sitecustomize.py` is local configuration, not in the repository. Recreate it with the environment:
 
-To restore the previous default and keep 3.14.11 side by side (not done, not rehearsed):
-`brew link --overwrite python@3.14`, then delete the three "Setting PATH for Python 3.14" lines from
-`~/.zprofile`. The publishing environment is unaffected by this.
+```python
+import os
+
+os.environ.setdefault("SSL_CERT_FILE", "/etc/ssl/cert.pem")
+```
+
+## Evidence
+
+- Installed files: all 3,473 non-cache framework files match the verified installer; extras are pip
+  and documentation. Signed by team `BMM5U3QVKW`; no file modified or missing.
+- Trust, with no variable set by the caller: `CERT_REQUIRED`, hostname checking on, 123 CA
+  certificates. Production API anonymous `GET` 200. Self-signed, wrong-host and expired test
+  certificates (badssl.com) all refused.
+- `main` (`bbcb88f`): 147 passed, 6 skipped (WordPress staging); four script runners exit 0.
+- PR #20 head: 260 passed, 6 skipped on this runtime and on 3.14.3.
+- CPython tests, 11 files: 1,340 run, 51 skipped, pass.
+- `pip-audit` 2.10.1: lock (PyPI, OSV) and the installed environment: no known vulnerabilities.
+  It does not audit the interpreter or OpenSSL.
+- Rollback: a 3.14.3 environment from the Homebrew keg (OpenSSL 3.6.1) passed 147 tests and the live
+  read; returning to 3.14.11 passed again. Keep that keg: do not `brew cleanup` it.
+
+No scheduled publishing runner exists (#14), so none was repointed.
