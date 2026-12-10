@@ -1,14 +1,15 @@
 # Installed python.org 3.14.11: post-install verification (#13)
 
 **Run:** 2026-12-10, macOS 15.8.3 x86_64. Installed by the Founder at 16:46.
-**Status: one acceptance criterion fails. #13 stays open.**
+**Status: every acceptance criterion passes**, after the default environment was restored with Founder
+approval.
 
 ## Acceptance criteria
 
 | Criterion | Result |
 |---|---|
 | Interpreter and OpenSSL versions | **pass**: 3.14.11, OpenSSL 3.5.10 |
-| Existing installation and shell paths unchanged | **FAIL**: see below. The Homebrew 3.14.3 installation itself is intact |
+| Existing installation and shell paths unchanged | **pass after restoration** (failed as installed): see below |
 | Dedicated publishing environment | **pass**: `~/.venvs/pcp-publishing-3.14.11` |
 | Certificate trust with TLS verification on | **pass** |
 | Locked dependencies | **pass**: `requirements.lock`, `--require-hashes` |
@@ -16,19 +17,28 @@
 | HTTPS connectivity | **pass** |
 | Rollback rehearsed | **pass** |
 
-## Failed criterion: the default `python3` changed
+## Default environment: changed by the installer, then restored
 
-The installer's "UNIX command-line tools" and "Shell profile updater" options stayed selected.
+As installed, the two optional boxes stayed selected: `python3`, `pip3` and other links pointed to
+3.14.11 and `~/.zprofile` prepended the framework to `PATH`.
 
-- 12 links in `/usr/local/bin` (`python3`, `pip3` and others) point to 3.14.11.
-- `~/.zprofile` prepends the framework `bin` to `PATH`.
-- Terminal `python3` no longer sees packages installed for Homebrew's Python (`pandas`, `openpyxl`,
-  `reportlab`, `python-docx`, `python-dotenv` and others). Tools that call their interpreter
-  directly, such as `whisper`, are unaffected.
+**Restoration**
 
-**Restore (needs Founder approval; not done, not rehearsed):** `brew link --overwrite python@3.14`,
-then delete the three "Setting PATH for Python 3.14" lines from `~/.zprofile`. The publishing
-environment does not depend on either.
+- Backup first: `~/python-default-restore-backup-2026-12-10/` (shell files and 18 links with targets).
+- 10 links relinked to the Homebrew 3.14.3 keg. 8 installer-only links removed (two `intel64`, six
+  free-threaded ones that pointed to a framework that is not installed).
+- Only the installer's block was removed from `~/.zprofile`; the file is byte-identical to the
+  copy the installer saved before editing. No other shell file was changed.
+
+**Verified in a clean login shell**
+
+- `python3`, `pip3`, `python3.14`, `pip3.14`, `wheel3` resolve to Homebrew; `python3 -V` is 3.14.3.
+- `PATH` has no framework entry; no dangling Python links.
+- All 28 packages previously installed for Homebrew's Python import. `whisper` runs.
+- The publishing environment still uses 3.14.11.
+
+The framework stays installed side by side. The regression, audit, TLS and rollback checks below were
+rerun after restoration with the same results.
 
 ## Verified runtime configuration
 
