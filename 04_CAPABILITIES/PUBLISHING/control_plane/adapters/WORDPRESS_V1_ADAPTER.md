@@ -214,6 +214,7 @@ Same strategy as categories:
   `python -m control_plane.reconcile`. Never edit, move or delete a record.
 - One execution at a time per receipts folder.
 - See `SCHEMAS/RECEIPT_CONTRACT_AMENDMENT_1_1.md`.
+- Restrictions: `ENGINEERING/DEPLOYMENT_OPERATING_RESTRICTIONS.md`.
 
 ## Scheduling Behavior
 

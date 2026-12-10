@@ -1,7 +1,7 @@
 # Deployment receipt contract 1.1
 
-**Issue:** #19 (also #18 review) · **Date:** 2026-12-10 · **Status:** proposed, awaiting independent
-architectural review
+**Issue:** #19 (also #18 review) · **Date:** 2026-12-10 · **Status:** accepted by independent architectural
+review for **controlled local engineering**. Not certified for production.
 
 ## Why
 
