@@ -63,8 +63,8 @@ Engineering order:
 
 1. WordPress
 2. Brevo
-3. Meta — Facebook/Instagram
-4. LinkedIn
+3. Evaluate existing Buffer GraphQL integration for Facebook/Instagram and LinkedIn parity, including asset-ID upload and December schema changes.
+4. Engineer direct Meta and LinkedIn adapters only where supported Buffer functionality cannot meet the approved contract; explicitly pin supported API versions and record sunset dates.
 
 Each adapter implements:
 
@@ -86,7 +86,10 @@ Requirements:
 - scheduled execution for approved future publication times;
 - artifact/log retention sufficient for diagnosis;
 - no shell output of credentials;
-- pinned Action dependencies;
+- pinned Action dependencies; use official workflow dependency lockfiles with enforcement where supported, in addition to immutable SHA pins;
+- Node 24-compatible JavaScript Actions and maintained runner versions;
+- durable canonical receipts independent of Actions log retention;
+- no privileged execution of untrusted pull request code;
 - production environment separated from staging.
 
 ## Phase 4 — Tao Reference Deployment
