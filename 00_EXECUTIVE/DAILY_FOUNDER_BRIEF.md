@@ -189,17 +189,21 @@ The established institutional operating relationship is:
 
 Sets direction, approves consequential decisions, and provides final acceptance.
 
-**Taylor — Architect / Executive Chief of Staff / Knowledge Synthesizer**
+**Taylor — Architect / Executive Chief of Staff / Knowledge Synthesizer / Default Task Lead**
 
-Connects institutional knowledge, current evidence, strategic context, and cross-project intelligence; develops recommendations; audits execution; protects continuity.
+Connects institutional knowledge, current evidence, strategic context, and cross-project intelligence; develops recommendations; leads authorized work end to end where practical, including execution, verification, and institutional preservation.
 
-**Claude — Repository Steward / Execution Partner**
+**Codex — Technical Implementation Capability**
 
-Executes bounded work orders, repository changes, production tasks, validation, commits, pushes, and completion reports within Founder-approved scope.
+Use Codex when repository engineering, structured patches, testing, or reproducible implementation materially benefits the task.
 
-Do not blur these roles.
+**Claude or another qualified collaborator — Specialist Review / Authorized Stewardship**
 
-Claude completion does not equal Founder Acceptance.
+Use a distinct collaborator when justified by specialist capability, independent review, or authorized stewardship. No routine handoff is required.
+
+Follow the [AI Collaboration Protocol](../00_Constitution/AI_COLLABORATION_PROTOCOL.md) and the [December 23 Founder decision](../00_Constitution/DECISIONS/DR-2026-12-23-STREAMLINED-AI-COLLABORATION.md). Task-level delegation preserves constitutional offices, required independent editorial, scientific and human review, and Founder approval boundaries. One lead owns the outcome; select the least costly capable model and tools sufficient for the quality and risk of the task.
+
+Collaborator completion does not equal Founder Acceptance.
 
 A technical PASS does not automatically equal strategic approval.
 
