@@ -37,6 +37,7 @@ The production system should be rigorous enough to prevent unauthorized or incom
 2. Develop editorial direction.
 3. Identify source material and approved language.
 4. Do not begin downstream production before editorial direction is ready for Founder review.
+5. Define audience and objective, meaningful campaign sequence, approved brand voice and platform-specific copy. Favor natural, specific, credible messaging; avoid repetitive hooks, generic jargon, fictional testimonials and unsupported claims. Match CTA to actual destination and stage of consideration.
 
 **Gate:** Founder approval of editorial direction.
 
@@ -46,6 +47,9 @@ The production system should be rigorous enough to prevent unauthorized or incom
 2. Register the canonical asset set.
 3. Confirm expected object counts and destinations.
 4. Resolve missing, duplicate, orphaned, or ambiguous assets before deployment.
+5. Confirm the correct brand, audience, approved typography, palette, logo, source imagery, copy and campaign objective against current project authority. Build each platform format independently as appropriate. Verify final rendered text, dimensions, visual hierarchy and accessibility. Preserve logos, footers, composition, recurring character continuity and approved references; change only requested elements. Check safe zones, crop, aspect ratio, quality, anatomy, tools, reflections, lighting and realism; favor natural documentary aesthetics with a premium editorial finish unless project authority specifies otherwise.
+6. For documentary imagery use authentic, contextual, rights-cleared source photographs where available; do not alter a person's identity or represent a fabricated subject, location, result or event as real. Document source, permissions and edits, and label illustrative/generated material accurately where required.
+7. Before presenting, uploading, scheduling or publishing applicable work, inspect each final media artifact (including each carousel slide, Story, Reel, video and advertisement) where accessible for relevant EXIF, XMP, IPTC, C2PA/content credentials, software identifiers, generation indicators and sensitive metadata. Review privacy, rights, disclosure and destination requirements; preserve provenance and required disclosures. Remove only nonessential private metadata when authorized, without deceptive concealment. Verify the exported file and document any unreadable fields or platform limitations. Review platform-level AI disclosure settings separately from embedded metadata; confirm accurate settings and recheck uploaded assets where accessible. Report remaining AI indicators, labeling concerns and inspection limits. Never promise the absence of platform AI labels or treat missing metadata as proof of authenticity. HOLD when authenticity, rights, required disclosures or material metadata concerns remain unresolved.
 
 **Gate:** Production completeness confirmed.
 
@@ -66,6 +70,7 @@ The production system should be rigorous enough to prevent unauthorized or incom
 2. Use canonical assets and approved copy.
 3. Read back scheduled objects when technically possible.
 4. Reconcile destination, timestamp, copy, media, and status.
+5. Confirm the approved account/channel, native post type, creative format, caption, tags/mentions, CTA and destination URL. Inspect link destinations and tracking parameters against the approved campaign; preserve existing unrelated scheduled objects. Verify date, Eastern timezone where applicable, and conflicting or duplicate placements. Apply equivalent native platform verification when Buffer does not expose a required field. Recheck current live platform state before edits; preserve IDs, media and settings, verify individual attachments and slide order, feed and Stories separately. Check redirects, anchors, bio links and conversion destinations without submitting test forms or assuming analytics functionality; maintain approved UTM conventions.
 
 ### Brevo / Email
 
@@ -83,6 +88,7 @@ The production system should be rigorous enough to prevent unauthorized or incom
 3. Record unresolved technical limitations explicitly rather than implying certainty.
 4. Produce an execution or deployment receipt.
 5. Close the issue only after the complete system reconciles.
+6. Reconcile media provenance, approved copy, platform-specific render, accessibility, CTA/link, scheduled or actual publication state and object counts; record material exceptions using existing receipts and campaign/asset registries. Verify live at the defined consequence-based trigger. Review only decision-relevant performance using comparable campaign/account/date scope. Maintain numbered campaign/storyboard items through approvals. When requested, provide actual visuals, full captions, hashtags, CTA, links, date/time and platform-specific variations; distinguish proposed, approved, scheduled and published. In existing asset registers distinguish originals, revisions and superseded versions; include platform IDs where available. Do not represent temporary files as durable storage. Verify documents and presentations for readable exports, calculations, clipping and usable source/deliverable access. Use verified comparable conversion and outcome metrics; do not independently change budgets or settings from recommendations.
 
 **Gate:** PASS / HOLD / FAIL recorded with evidence.
 
