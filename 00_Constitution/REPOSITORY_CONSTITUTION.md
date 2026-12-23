@@ -1,5 +1,8 @@
 # Repository Constitution: Finding My Wei Operating System
 
+> **Authority clarification — December 23, 2026 (Founder-approved)**  
+> This earlier constitutional document is preserved in its original wording below for institutional provenance. Its original statements of authority and collaborator assignments must be interpreted under [Canonical Precedence](CANONICAL_PRECEDENCE.md). The ratified [Constitution v2.0](CONSTITUTION.md) and formally ratified amendments govern under that precedence. For current task allocation, follow the [December 23 Founder decision](DECISIONS/DR-2026-12-23-STREAMLINED-AI-COLLABORATION.md) and [AI Collaboration Protocol](AI_COLLABORATION_PROTOCOL.md): integrated lead ownership where practical, capability-based delegation, and justified specialist handoffs without a mandatory Claude handoff. Constitutional offices, required independent review, and Founder approval gates remain intact. Where older language conflicts with current authority, the current authority governs. No original text or historical record has been removed by this notice.
+
 The governing document for Finding My Wei as an Intellectual Operating System.
 
 This is not a policy. This is constitutional law. It is binding. It guides all future work, decisions, and collaborations.
