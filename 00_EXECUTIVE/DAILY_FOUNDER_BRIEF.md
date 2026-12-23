@@ -38,6 +38,8 @@ You are preparing an executive briefing—not narrating your work.
 
 # PRIMARY OBJECTIVE
 
+> Delivery is on demand when Drew requests the Founder Brief, using the current local date and verified calendar. The standing daily evaluation scope, five portfolios, two AREA lenses, temporal integrity, urgency discipline, Project Atlas and evidence standards remain unchanged. This standard does not itself authorize creation, resumption or duplication of a scheduled briefing.
+
 Every morning answer:
 
 • What changed?
