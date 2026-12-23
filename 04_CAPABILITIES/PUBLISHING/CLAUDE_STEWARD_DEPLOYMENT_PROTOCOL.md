@@ -1,8 +1,10 @@
-# CLAUDE — REPOSITORY STEWARD DEPLOYMENT PROTOCOL
+# REPOSITORY STEWARD DEPLOYMENT PROTOCOL (historically Claude)
 
 **Status:** ACTIVE  
 **Governing architecture:** `REMOTE_PUBLISHING_AGENT_ARCHITECTURE.md`  
 **Role:** Repository Steward / Deployment Orchestrator
+
+> Applicability: This protocol defines the Repository Steward role. Claude was the original implementation; another capable authorized collaborator may perform the role under the October 12 decision and AI Collaboration Protocol, provided it meets the identical access, immutable package hash, approval, manifest, security, verification and receipt requirements. References to Claude below describe that stewardship role for purposes of this document. Existing named destination agents, credentials, runtime bindings, registries and security controls remain unchanged. A capability gap is a HOLD or approved manual bridge, not permission expansion.
 
 ## Mission
 
